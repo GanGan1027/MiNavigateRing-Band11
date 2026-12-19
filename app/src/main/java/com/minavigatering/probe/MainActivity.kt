@@ -390,11 +390,14 @@ fun ProbeScreen(transport: XiaomiWearableTransport) {
                 androidx.compose.foundation.text.BasicTextField(
                     value = customRoadName,
                     onValueChange = { customRoadName = it },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .background(MiuixTheme.colorScheme.surfaceVariant, androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     singleLine = true,
                     textStyle = androidx.compose.ui.text.TextStyle(
                         color = MiuixTheme.colorScheme.onSurface,
-                        fontSize = NavigationTheme.TextSize.body,
+                        fontSize = 16.sp,
                     ),
                     cursorBrush = androidx.compose.ui.graphics.SolidColor(MiuixTheme.colorScheme.primary),
                 )
