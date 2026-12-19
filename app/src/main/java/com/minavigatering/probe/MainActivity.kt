@@ -115,6 +115,7 @@ fun ProbeScreen(transport: XiaomiWearableTransport) {
     var sdkErrorText by remember { mutableStateOf(session.sdkErrorText) }
     var customDistance by remember { mutableStateOf("200") }
     var customExit by remember { mutableStateOf("") }
+    var customRoadName by remember { mutableStateOf("合成道路") }
 
     fun refreshFromSession() {
         sendText = session.lastSendText
@@ -269,7 +270,7 @@ fun ProbeScreen(transport: XiaomiWearableTransport) {
                 action = action,
                 exitNumber = exit,
                 distanceM = distanceM,
-                roadName = "合成道路",
+                roadName = customRoadName.ifBlank { "合成道路" },
                 actionId = "probe-custom-$action",
                 mode = NavProtocol.MODE_WALK,
                 heartbeat = false,
@@ -384,6 +385,20 @@ fun ProbeScreen(transport: XiaomiWearableTransport) {
                     colors = ButtonDefaults.buttonColors(),
                 ) { Text("+") }
             }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                Text("路名", color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = NavigationTheme.TextSize.body)
+                androidx.compose.foundation.text.BasicTextField(
+                    value = customRoadName,
+                    onValueChange = { customRoadName = it },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        color = MiuixTheme.colorScheme.onSurface,
+                        fontSize = NavigationTheme.TextSize.body,
+                    ),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(MiuixTheme.colorScheme.primary),
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 Button(
                     onClick = { sendDirection("straight", customDistance) },
@@ -403,15 +418,15 @@ fun ProbeScreen(transport: XiaomiWearableTransport) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 Button(
-                    onClick = { sendDirection("slight-right", customDistance) },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColorsPrimary(),
-                ) { Text("右前方", fontWeight = FontWeight.Medium) }
-                Button(
                     onClick = { sendDirection("slight-left", customDistance) },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColorsPrimary(),
                 ) { Text("左前方", fontWeight = FontWeight.Medium) }
+                Button(
+                    onClick = { sendDirection("slight-right", customDistance) },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                ) { Text("右前方", fontWeight = FontWeight.Medium) }
             }
         }
 
