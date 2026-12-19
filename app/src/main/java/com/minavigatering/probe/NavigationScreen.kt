@@ -13,10 +13,13 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.safeDrawingPadding
-import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -105,8 +108,20 @@ private fun contentActions(
 @Composable
 private fun DebugPage(transport: XiaomiWearableTransport, onBack: () -> Unit) {
     BackHandler(enabled = true) { onBack() }
-    Column(Modifier.safeDrawingPadding()) {
-        Button(onClick = onBack) { Text("返回导航") }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(MiuixTheme.colorScheme.background)
+            .safeDrawingPadding(),
+    ) {
+        SmallTopAppBar(
+            title = "连接诊断与调试",
+            navigationIcon = {
+                top.yukonga.miuix.kmp.basic.IconButton(onClick = onBack) {
+                    Text("<", color = MiuixTheme.colorScheme.onBackground)
+                }
+            },
+        )
         ProbeScreen(transport)
     }
 }

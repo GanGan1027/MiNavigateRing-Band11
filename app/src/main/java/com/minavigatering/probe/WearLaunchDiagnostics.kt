@@ -3,8 +3,10 @@ package com.minavigatering.probe
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,11 +37,11 @@ fun WearLaunchDiagnostics(transport: XiaomiWearableTransport) {
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         AutoLaunchBandSection()
-        Text("拉起手环导航页（实验）", color = NavigationTheme.Colors.textPrimary, fontSize = NavigationTheme.TextSize.diagnosticTitle, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+        SmallTitle("拉起手环导航页（实验）")
         Text(
             "先让手环退出导航页回到表盘再点；每个候选之间会停 4 秒，" +
                 "请看手环有没有亮屏、有没有打开导航环页面，并把看到的告诉检视者",
-            color = NavigationTheme.Colors.textSecondary,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             fontSize = NavigationTheme.TextSize.caption,
         )
         Button(
@@ -61,7 +63,7 @@ fun WearLaunchDiagnostics(transport: XiaomiWearableTransport) {
         lines.forEach { line ->
             Text(
                 line,
-                color = NavigationTheme.Colors.textSecondary,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 fontSize = NavigationTheme.TextSize.caption,
             )
         }
@@ -74,7 +76,7 @@ private fun AutoLaunchBandSection() {
     val settings = remember { NavigationSettings(context) }
     var autoLaunchBand by remember { mutableStateOf(settings.autoLaunchBand) }
 
-    Text("开始导航时自动拉起手环导航页", color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)
+    Text("开始导航时自动拉起手环导航页", color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = NavigationTheme.TextSize.caption)
     Switch(
         checked = autoLaunchBand,
         onCheckedChange = { value ->
@@ -101,5 +103,5 @@ private fun LastAutoLaunchLine(settings: NavigationSettings) {
 
     val line = if (text.isEmpty() || atMs <= 0L) "最近一次自动拉起：尚无"
     else "最近一次自动拉起：$text（${clock.format(Date(atMs))}）"
-    Text(line, color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)
+    Text(line, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = NavigationTheme.TextSize.caption)
 }

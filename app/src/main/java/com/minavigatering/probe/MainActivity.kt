@@ -21,7 +21,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.SmallTopAppBar
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -29,10 +34,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.darkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme
 import com.minavigatering.probe.WearLaunchDiagnostics
@@ -263,181 +270,181 @@ fun ProbeScreen(transport: XiaomiWearableTransport) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("MiNavigateRing 探针", color = NavigationTheme.Colors.textPrimary, fontSize = NavigationTheme.TextSize.diagnosticHeadline, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
-        Text("链路：$linkText", color = NavigationTheme.Colors.textPrimary, fontSize = NavigationTheme.TextSize.body)
-        Text("状态：$lastStatus", color = NavigationTheme.Colors.textPrimary, fontSize = NavigationTheme.TextSize.body)
-        Text("包名：com.minavigatering.probe", color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.body)
+        SmallTitle("链路状态")
+        DiagCard {
+            DiagRow("链路", linkText)
+            DiagRow("状态", lastStatus)
+            DiagRow("包名", "com.minavigatering.probe")
+        }
 
         Text(
             "注意：以下道路名与转向均为合成夹具，不代表已验收的高德真实解析。",
-            color = NavigationTheme.Colors.textSecondary,
+            color = MiuixTheme.colorScheme.onBackgroundVariant,
             fontSize = NavigationTheme.TextSize.caption,
         )
 
-        Text("通道诊断（手机侧，非手环回执）", color = NavigationTheme.Colors.textPrimary, fontSize = NavigationTheme.TextSize.diagnosticTitle, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
-        Text("宿主服务：$hostText", color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)
-        Text("节点：$nodeText", color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)
-        Text("权限：$permissionText", color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)
-        Text("最近 SDK 错误：$sdkErrorText", color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)
-        Button(onClick = { runChannelDiagnostics() }) { Text("刷新通道诊断") }
-        Button(onClick = {
-            transport.requestDeviceManagerPermission { _, _ ->
-                runOnUiThreadCompat { refreshDiagnostics() }
+        SmallTitle("通道诊断")
+        DiagCard {
+            DiagRow("宿主服务", hostText)
+            DiagRow("节点", nodeText)
+            DiagRow("权限", permissionText)
+            DiagRow("最近 SDK 错误", sdkErrorText)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = { runChannelDiagnostics() }, modifier = Modifier.weight(1f)) { Text("刷新诊断") }
+                Button(onClick = {
+                    transport.requestDeviceManagerPermission { _, _ ->
+                        runOnUiThreadCompat { refreshDiagnostics() }
+                    }
+                }, modifier = Modifier.weight(1f)) { Text("请求权限") }
             }
-        }) { Text("请求设备管理权限") }
+        }
 
         RuntimeTimelineDiagnostics()
         BackgroundPolicyDiagnostics()
         WearLaunchDiagnostics(transport)
-        Button(onClick = { startSession() }) { Text("开始探针会话") }
-        Button(onClick = { stopSession() }) { Text("停止探针会话") }
-        Button(onClick = { startSession(ProbeForegroundService.ACTION_SCREEN_OFF_TEST) }) {
-            Text("熄屏定时回归（合成，45秒）")
-        }
-        Text("定时回归：15秒右转300米，25秒200米，35秒30米，45秒左转100米。仅合成测试。",
-            color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)
 
-        Button(onClick = {
-            send(
-                StateMessage(
-                    id = "probe-1",
-                    sentAtMs = System.currentTimeMillis(),
-                    link = NavProtocol.LINK_CONNECTED,
-                    navStatus = NavProtocol.STATUS_ACTIVE,
-                    action = "left",
-                    exitNumber = null,
-                    distanceM = 300,
-                    roadName = "合成道路",
-                    actionId = "probe-left-1",
-                    mode = NavProtocol.MODE_WALK,
-                    heartbeat = false,
-                )
-            )
-        }) { Text("左转 300 米（合成夹具）") }
-
-        Button(onClick = {
-            send(
-                StateMessage(
-                    id = "probe-2",
-                    sentAtMs = System.currentTimeMillis(),
-                    link = NavProtocol.LINK_CONNECTED,
-                    navStatus = NavProtocol.STATUS_ACTIVE,
-                    action = "left",
-                    exitNumber = null,
-                    distanceM = 200,
-                    roadName = "合成道路",
-                    actionId = "probe-left-1",
-                    mode = NavProtocol.MODE_WALK,
-                    heartbeat = false,
-                )
-            )
-        }) { Text("左转 200 米（同一 actionId，合成夹具）") }
-
-        Button(onClick = {
-            send(
-                StateMessage(
-                    id = "probe-3",
-                    sentAtMs = System.currentTimeMillis(),
-                    link = NavProtocol.LINK_CONNECTED,
-                    navStatus = NavProtocol.STATUS_ACTIVE,
-                    action = "mystery",
-                    exitNumber = null,
-                    distanceM = 150,
-                    roadName = "合成道路",
-                    actionId = "probe-mystery-1",
-                    mode = NavProtocol.MODE_WALK,
-                    heartbeat = false,
-                )
-            )
-        }) { Text("不可识别方向（action=mystery）") }
-
-        Button(onClick = {
-            send(
-                StateMessage(
-                    id = "probe-4",
-                    sentAtMs = System.currentTimeMillis(),
-                    link = NavProtocol.LINK_CONNECTED,
-                    navStatus = NavProtocol.STATUS_ENDED,
-                    action = null,
-                    exitNumber = null,
-                    distanceM = null,
-                    roadName = null,
-                    actionId = null,
-                    mode = NavProtocol.MODE_WALK,
-                    heartbeat = false,
-                )
-            )
-        }) { Text("结束导航（navStatus=ended）") }
-
-        Button(onClick = {
-            send(
-                StateMessage(
-                    id = "probe-5",
-                    sentAtMs = System.currentTimeMillis(),
-                    link = NavProtocol.LINK_CONNECTED,
-                    navStatus = NavProtocol.STATUS_IDLE,
-                    action = null,
-                    exitNumber = null,
-                    distanceM = null,
-                    roadName = null,
-                    actionId = null,
-                    mode = NavProtocol.MODE_WALK,
-                    heartbeat = false,
-                )
-            )
-        }) { Text("空闲（navStatus=idle，无虚构转向）") }
-
-        Text("方向测试（自定义距离）", color = NavigationTheme.Colors.textPrimary, fontSize = NavigationTheme.TextSize.diagnosticTitle, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
-        Text("调整距离后点击方向按钮发送到手环。", color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)
-
-        Row(
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Button(
-                onClick = { customDistance = ((customDistance.toIntOrNull() ?: 200) - 50).coerceAtLeast(50).toString() },
-                modifier = Modifier.weight(0.3f),
-            ) { Text("-50") }
+        SmallTitle("会话控制")
+        DiagCard {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = { startSession() }, modifier = Modifier.weight(1f)) { Text("开始") }
+                Button(onClick = { stopSession() }, modifier = Modifier.weight(1f)) { Text("停止") }
+            }
+            Button(onClick = { startSession(ProbeForegroundService.ACTION_SCREEN_OFF_TEST) }, modifier = Modifier.fillMaxWidth()) {
+                Text("熄屏定时回归（45秒）")
+            }
             Text(
-                "$customDistance 米",
-                color = NavigationTheme.Colors.textPrimary,
-                fontSize = NavigationTheme.TextSize.body,
-                modifier = Modifier.weight(0.4f),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                "定时回归：15秒右转300米，25秒200米，35秒30米，45秒左转100米。仅合成测试。",
+                color = MiuixTheme.colorScheme.onBackgroundVariant,
+                fontSize = NavigationTheme.TextSize.caption,
             )
-            Button(
-                onClick = { customDistance = ((customDistance.toIntOrNull() ?: 200) + 50).coerceAtMost(9999).toString() },
-                modifier = Modifier.weight(0.3f),
-            ) { Text("+50") }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = { sendDirection("straight", customDistance) },
-                modifier = Modifier.weight(1f),
-            ) { Text("前进") }
-            Button(
-                onClick = { sendDirection("right", customDistance) },
-                modifier = Modifier.weight(1f),
-            ) { Text("右转") }
-            Button(
-                onClick = { sendDirection("left", customDistance) },
-                modifier = Modifier.weight(1f),
-            ) { Text("左转") }
+        SmallTitle("合成方向测试")
+        DiagCard {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = { sendDirection("straight", customDistance) }, modifier = Modifier.weight(1f)) { Text("前进") }
+                Button(onClick = { sendDirection("right", customDistance) }, modifier = Modifier.weight(1f)) { Text("右转") }
+                Button(onClick = { sendDirection("left", customDistance) }, modifier = Modifier.weight(1f)) { Text("左转") }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Button(
+                    onClick = { customDistance = ((customDistance.toIntOrNull() ?: 200) - 50).coerceAtLeast(50).toString() },
+                    modifier = Modifier.weight(0.3f),
+                ) { Text("-50") }
+                Text(
+                    "$customDistance 米",
+                    color = MiuixTheme.colorScheme.onSurface,
+                    fontSize = NavigationTheme.TextSize.body,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.weight(0.4f),
+                    textAlign = TextAlign.Center,
+                )
+                Button(
+                    onClick = { customDistance = ((customDistance.toIntOrNull() ?: 200) + 50).coerceAtMost(9999).toString() },
+                    modifier = Modifier.weight(0.3f),
+                ) { Text("+50") }
+            }
         }
 
-        Text("最近一次本地报文：", color = NavigationTheme.Colors.textPrimary, fontSize = NavigationTheme.TextSize.diagnosticTitle, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
-        Text(lastEnvelope ?: "（尚未发送）", color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)
+        SmallTitle("预设夹具")
+        DiagCard {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = {
+                    send(StateMessage(
+                        id = "probe-1", sentAtMs = System.currentTimeMillis(),
+                        link = NavProtocol.LINK_CONNECTED, navStatus = NavProtocol.STATUS_ACTIVE,
+                        action = "left", exitNumber = null, distanceM = 300,
+                        roadName = "合成道路", actionId = "probe-left-1",
+                        mode = NavProtocol.MODE_WALK, heartbeat = false,
+                    ))
+                }, modifier = Modifier.weight(1f)) { Text("左转 300m") }
+                Button(onClick = {
+                    send(StateMessage(
+                        id = "probe-2", sentAtMs = System.currentTimeMillis(),
+                        link = NavProtocol.LINK_CONNECTED, navStatus = NavProtocol.STATUS_ACTIVE,
+                        action = "left", exitNumber = null, distanceM = 200,
+                        roadName = "合成道路", actionId = "probe-left-1",
+                        mode = NavProtocol.MODE_WALK, heartbeat = false,
+                    ))
+                }, modifier = Modifier.weight(1f)) { Text("左转 200m") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = {
+                    send(StateMessage(
+                        id = "probe-3", sentAtMs = System.currentTimeMillis(),
+                        link = NavProtocol.LINK_CONNECTED, navStatus = NavProtocol.STATUS_ACTIVE,
+                        action = "mystery", exitNumber = null, distanceM = 150,
+                        roadName = "合成道路", actionId = "probe-mystery-1",
+                        mode = NavProtocol.MODE_WALK, heartbeat = false,
+                    ))
+                }, modifier = Modifier.weight(1f)) { Text("不可识别方向") }
+                Button(onClick = {
+                    send(StateMessage(
+                        id = "probe-4", sentAtMs = System.currentTimeMillis(),
+                        link = NavProtocol.LINK_CONNECTED, navStatus = NavProtocol.STATUS_ENDED,
+                        action = null, exitNumber = null, distanceM = null,
+                        roadName = null, actionId = null,
+                        mode = NavProtocol.MODE_WALK, heartbeat = false,
+                    ))
+                }, modifier = Modifier.weight(1f)) { Text("结束导航") }
+            }
+            Button(onClick = {
+                send(StateMessage(
+                    id = "probe-5", sentAtMs = System.currentTimeMillis(),
+                    link = NavProtocol.LINK_CONNECTED, navStatus = NavProtocol.STATUS_IDLE,
+                    action = null, exitNumber = null, distanceM = null,
+                    roadName = null, actionId = null,
+                    mode = NavProtocol.MODE_WALK, heartbeat = false,
+                ))
+            }, modifier = Modifier.fillMaxWidth()) { Text("空闲") }
+        }
 
-        Text("最近一次发送状态：", color = NavigationTheme.Colors.textPrimary, fontSize = NavigationTheme.TextSize.diagnosticTitle, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
-        Text(sendText, color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)
+        SmallTitle("报文与回执")
+        DiagCard {
+            DiagRow("本地报文", lastEnvelope ?: "（尚未发送）")
+            DiagRow("发送状态", sendText)
+            DiagRow("回执", ackText)
+        }
+    }
+}
 
-        Text("最近一次回执：", color = NavigationTheme.Colors.textPrimary, fontSize = NavigationTheme.TextSize.diagnosticTitle, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
-        Text(ackText, color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)
+@Composable
+private fun DiagCard(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 16.dp,
+        insideMargin = androidx.compose.foundation.layout.PaddingValues(16.dp),
+        colors = CardDefaults.defaultColors(),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) { content() }
+    }
+}
+
+@Composable
+private fun DiagRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = NavigationTheme.TextSize.body)
+        Text(
+            value,
+            color = MiuixTheme.colorScheme.onSurface,
+            fontSize = NavigationTheme.TextSize.body,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f, fill = false).padding(start = 12.dp),
+        )
     }
 }
 

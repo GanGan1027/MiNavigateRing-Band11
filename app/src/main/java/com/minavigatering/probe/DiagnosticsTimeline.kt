@@ -3,7 +3,9 @@ package com.minavigatering.probe
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Column
 import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,7 +39,7 @@ private fun TimelineSummaryLine(statistics: TimelineStatistics) {
     Text(
         "最近 60 秒：通知 ${window.notifications} · 发送帧 ${window.framesSent}" +
             " · ACK ${window.acks} · RTT 最近 $latestText / 平均 $averageText",
-        color = NavigationTheme.Colors.textSecondary,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         fontSize = NavigationTheme.TextSize.caption,
     )
 }
@@ -47,14 +49,14 @@ private fun TimelineEntryList(entries: List<TimelineEntry>) {
     val clock = remember { SimpleDateFormat("HH:mm:ss", Locale.US) }
     Column {
         if (entries.isEmpty()) {
-            Text("尚无时间线记录。", color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)
+            Text("尚无时间线记录。", color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = NavigationTheme.TextSize.caption)
         }
         entries.forEach { entry ->
             val wallText = clock.format(Date(entry.timestamp.wallMs))
             val elapsedText = "${entry.timestamp.elapsedMs}ms"
             Text(
                 "$wallText ｜ +$elapsedText ｜ ${entry.event} ｜ ${entry.detail}",
-                color = NavigationTheme.Colors.textSecondary,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 fontSize = NavigationTheme.TextSize.caption,
             )
         }
@@ -111,7 +113,7 @@ private fun RecentOnceLines(timeline: RuntimeTimeline, nowElapsedMs: Long) {
         RECENT_CATEGORIES.forEach { category ->
             Text(
                 recentOnceText(timeline, category, nowElapsedMs, clock),
-                color = NavigationTheme.Colors.textSecondary,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 fontSize = NavigationTheme.TextSize.caption,
             )
         }
@@ -140,13 +142,13 @@ fun RuntimeTimelineDiagnostics() {
         }
     }
 
-    Text("运行时间线（记录在内存，进程退出即丢）", color = NavigationTheme.Colors.textPrimary, fontSize = NavigationTheme.TextSize.diagnosticTitle, fontWeight = FontWeight.Medium)
+    SmallTitle("运行时间线（记录在内存，进程退出即丢）")
     TimelineSummaryLine(statistics)
-    Text("最近一次（每秒刷新，\u201cN 秒前\u201d取自单调时钟）", color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)
+    Text("最近一次（每秒刷新，\u201cN 秒前\u201d取自单调时钟）", color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = NavigationTheme.TextSize.caption)
     RecentOnceLines(timeline, nowElapsedMs)
-    Text("系统事件 最近 $stateRows 条（新到旧）", color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)
+    Text("系统事件 最近 $stateRows 条（新到旧）", color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = NavigationTheme.TextSize.caption)
     TimelineEntryList(stateEntries)
-    Text("最近传输 最近 $trafficRows 条（新到旧）", color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)
+    Text("最近传输 最近 $trafficRows 条（新到旧）", color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = NavigationTheme.TextSize.caption)
     TimelineEntryList(trafficEntries)
 }
 
@@ -171,12 +173,12 @@ fun BackgroundPolicyDiagnostics() {
 
     val restoreResultText = restoreResult.ifEmpty { "尚无记录" }
     val restoreAtText = if (restoreAtMs <= 0L) "尚无记录" else clock.format(Date(restoreAtMs))
-    Text("后台策略诊断（每秒刷新，从设置返回后无需重进页面）", color = NavigationTheme.Colors.textPrimary, fontSize = NavigationTheme.TextSize.diagnosticTitle, fontWeight = FontWeight.Medium)
-    Text("电池优化豁免：${if (exempt) "是" else "否"}", color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)
-    Text("最近一次后台恢复：$restoreResultText（$restoreAtText）", color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)
+    SmallTitle("后台策略诊断")
+    Text("电池优化豁免：${if (exempt) "是" else "否"}", color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = NavigationTheme.TextSize.caption)
+    Text("最近一次后台恢复：$restoreResultText（$restoreAtText）", color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = NavigationTheme.TextSize.caption)
     Text(
         "说明：ok / failed:异常类名 / skipped 只是启动调用的结果，不表示锁屏链路已生效。",
-        color = NavigationTheme.Colors.textSecondary,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         fontSize = NavigationTheme.TextSize.caption,
     )
     Button(onClick = { requestIgnoreBatteryOptimizations(context) }) { Text("允许后台运行") }
