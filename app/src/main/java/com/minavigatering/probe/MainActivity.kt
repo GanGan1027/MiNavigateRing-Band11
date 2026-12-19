@@ -114,6 +114,7 @@ fun ProbeScreen(transport: XiaomiWearableTransport) {
     var permissionText by remember { mutableStateOf(session.permissionText) }
     var sdkErrorText by remember { mutableStateOf(session.sdkErrorText) }
     var customDistance by remember { mutableStateOf("200") }
+    var customExit by remember { mutableStateOf("") }
 
     fun refreshFromSession() {
         sendText = session.lastSendText
@@ -258,6 +259,7 @@ fun ProbeScreen(transport: XiaomiWearableTransport) {
 
     fun sendDirection(action: String, distanceStr: String) {
         val distanceM = distanceStr.toIntOrNull()
+        val exit = customExit.toIntOrNull()
         send(
             StateMessage(
                 id = "probe-custom-${System.currentTimeMillis()}",
@@ -265,7 +267,7 @@ fun ProbeScreen(transport: XiaomiWearableTransport) {
                 link = NavProtocol.LINK_CONNECTED,
                 navStatus = NavProtocol.STATUS_ACTIVE,
                 action = action,
-                exitNumber = null,
+                exitNumber = exit,
                 distanceM = distanceM,
                 roadName = "合成道路",
                 actionId = "probe-custom-$action",
@@ -357,6 +359,31 @@ fun ProbeScreen(transport: XiaomiWearableTransport) {
                     colors = ButtonDefaults.buttonColors(),
                 ) { Text("+") }
             }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                Text("出口", color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = NavigationTheme.TextSize.body)
+                Button(
+                    onClick = {
+                        val n = (customExit.toIntOrNull() ?: 0) - 1
+                        customExit = if (n <= 0) "" else n.toString()
+                    },
+                    colors = ButtonDefaults.buttonColors(),
+                ) { Text("\u2212") }
+                Text(
+                    if (customExit.isEmpty()) "无" else "第 $customExit 出口",
+                    color = MiuixTheme.colorScheme.onSurface,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                )
+                Button(
+                    onClick = {
+                        val n = (customExit.toIntOrNull() ?: 0) + 1
+                        customExit = n.toString()
+                    },
+                    colors = ButtonDefaults.buttonColors(),
+                ) { Text("+") }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 Button(
                     onClick = { sendDirection("straight", customDistance) },
@@ -373,6 +400,18 @@ fun ProbeScreen(transport: XiaomiWearableTransport) {
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColorsPrimary(),
                 ) { Text("左转", fontWeight = FontWeight.Medium) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = { sendDirection("slight-right", customDistance) },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                ) { Text("右前方", fontWeight = FontWeight.Medium) }
+                Button(
+                    onClick = { sendDirection("slight-left", customDistance) },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                ) { Text("左前方", fontWeight = FontWeight.Medium) }
             }
         }
 
@@ -393,12 +432,12 @@ fun ProbeScreen(transport: XiaomiWearableTransport) {
                         mode = NavProtocol.MODE_WALK, heartbeat = false,
                     ))
                 }, modifier = Modifier.weight(1f))
-                TextButton(text = "左转 200m", onClick = {
+                TextButton(text = "右转 300m", onClick = {
                     send(StateMessage(
                         id = "probe-2", sentAtMs = System.currentTimeMillis(),
                         link = NavProtocol.LINK_CONNECTED, navStatus = NavProtocol.STATUS_ACTIVE,
-                        action = "left", exitNumber = null, distanceM = 200,
-                        roadName = "合成道路", actionId = "probe-left-1",
+                        action = "right", exitNumber = null, distanceM = 300,
+                        roadName = "合成道路", actionId = "probe-right-1",
                         mode = NavProtocol.MODE_WALK, heartbeat = false,
                     ))
                 }, modifier = Modifier.weight(1f))
