@@ -119,12 +119,14 @@ private fun StatusCard(ui: NavigationUiModel, status: NavigationStatus) {
     }
 }
 
+@Composable
 private fun bridgeDotColor(status: NavigationStatus): Color = when {
     !status.enabled -> NavigationTheme.Colors.statusOff
     !status.running -> NavigationTheme.Colors.statusPending
     else -> NavigationTheme.Colors.statusOk
 }
 
+@Composable
 private fun nodeDotColor(status: NavigationStatus): Color =
     if (status.nodePresent) NavigationTheme.Colors.statusOk else NavigationTheme.Colors.statusPending
 
@@ -230,6 +232,7 @@ private fun ModeOption(label: String, selected: Boolean, modifier: Modifier, onS
     }
 }
 
+@Composable
 private fun modeTextColor(selected: Boolean): Color =
     if (selected) NavigationTheme.Colors.onPrimary else NavigationTheme.Colors.textPrimary
 

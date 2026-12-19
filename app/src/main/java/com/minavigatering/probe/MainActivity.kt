@@ -14,13 +14,16 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,9 +65,13 @@ class MainActivity : ComponentActivity() {
         // node, permission and the last SDK error (work order W-625).
         transport.attachDiagnostics(ProbeRuntime.session)
         setContent {
-            val colors = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()
-            MiuixTheme(colors = colors) {
-                NavigationScreen(transport)
+            val dark = isSystemInDarkTheme()
+            val colors = if (dark) darkColorScheme() else lightColorScheme()
+            val navColors = if (dark) NavColors.dark else NavColors.light
+            CompositionLocalProvider(LocalNavColors provides navColors) {
+                MiuixTheme(colors = colors) {
+                    NavigationScreen(transport)
+                }
             }
         }
     }
@@ -90,6 +97,7 @@ fun ProbeScreen(transport: XiaomiWearableTransport) {
     var nodeText by remember { mutableStateOf(session.nodeText) }
     var permissionText by remember { mutableStateOf(session.permissionText) }
     var sdkErrorText by remember { mutableStateOf(session.sdkErrorText) }
+    var customDistance by remember { mutableStateOf("200") }
 
     fun refreshFromSession() {
         sendText = session.lastSendText
@@ -232,6 +240,25 @@ fun ProbeScreen(transport: XiaomiWearableTransport) {
         refreshFromSession()
     }
 
+    fun sendDirection(action: String, distanceStr: String) {
+        val distanceM = distanceStr.toIntOrNull()
+        send(
+            StateMessage(
+                id = "probe-custom-${System.currentTimeMillis()}",
+                sentAtMs = System.currentTimeMillis(),
+                link = NavProtocol.LINK_CONNECTED,
+                navStatus = NavProtocol.STATUS_ACTIVE,
+                action = action,
+                exitNumber = null,
+                distanceM = distanceM,
+                roadName = "合成道路",
+                actionId = "probe-custom-$action",
+                mode = NavProtocol.MODE_WALK,
+                heartbeat = false,
+            )
+        )
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -362,6 +389,46 @@ fun ProbeScreen(transport: XiaomiWearableTransport) {
                 )
             )
         }) { Text("空闲（navStatus=idle，无虚构转向）") }
+
+        Text("方向测试（自定义距离）", color = NavigationTheme.Colors.textPrimary, fontSize = NavigationTheme.TextSize.diagnosticTitle, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+        Text("调整距离后点击方向按钮发送到手环。", color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)
+
+        Row(
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Button(
+                onClick = { customDistance = ((customDistance.toIntOrNull() ?: 200) - 50).coerceAtLeast(50).toString() },
+                modifier = Modifier.weight(0.3f),
+            ) { Text("-50") }
+            Text(
+                "$customDistance 米",
+                color = NavigationTheme.Colors.textPrimary,
+                fontSize = NavigationTheme.TextSize.body,
+                modifier = Modifier.weight(0.4f),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+            Button(
+                onClick = { customDistance = ((customDistance.toIntOrNull() ?: 200) + 50).coerceAtMost(9999).toString() },
+                modifier = Modifier.weight(0.3f),
+            ) { Text("+50") }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = { sendDirection("straight", customDistance) },
+                modifier = Modifier.weight(1f),
+            ) { Text("前进") }
+            Button(
+                onClick = { sendDirection("right", customDistance) },
+                modifier = Modifier.weight(1f),
+            ) { Text("右转") }
+            Button(
+                onClick = { sendDirection("left", customDistance) },
+                modifier = Modifier.weight(1f),
+            ) { Text("左转") }
+        }
 
         Text("最近一次本地报文：", color = NavigationTheme.Colors.textPrimary, fontSize = NavigationTheme.TextSize.diagnosticTitle, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
         Text(lastEnvelope ?: "（尚未发送）", color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)

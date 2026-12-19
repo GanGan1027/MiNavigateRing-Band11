@@ -1,47 +1,118 @@
 package com.minavigatering.probe
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
+ * Dynamic colour scheme for the phone navigation UI — follows system dark/light mode.
+ *
+ * Hero card colours (heroBackground, heroArrow, etc.) are NOT here because the hero card
+ * always mirrors the band display (always dark) regardless of system theme.
+ */
+data class NavColors(
+    val pageBackground: Color,
+    val cardBackground: Color,
+    val cardBorder: Color,
+    val textPrimary: Color,
+    val textSecondary: Color,
+    val primary: Color,
+    val onPrimary: Color,
+    val softPrimaryBackground: Color,
+    val softPrimaryForeground: Color,
+    val segmentTrack: Color,
+    val statusOk: Color,
+    val statusPending: Color,
+    val statusOff: Color,
+) {
+    companion object {
+        val light = NavColors(
+            pageBackground = Color(0xFFF3F5F4),
+            cardBackground = Color(0xFFFFFFFF),
+            cardBorder = Color(0xFFDFE5E2),
+            textPrimary = Color(0xFF14201B),
+            textSecondary = Color(0xFF5B6B63),
+            primary = Color(0xFF0F6E56),
+            onPrimary = Color(0xFFFFFFFF),
+            softPrimaryBackground = Color(0xFFD8EFE6),
+            softPrimaryForeground = Color(0xFF085041),
+            segmentTrack = Color(0xFFE4E9E6),
+            statusOk = Color(0xFF1D9E75),
+            statusPending = Color(0xFFBA7517),
+            statusOff = Color(0xFF888780),
+        )
+
+        val dark = NavColors(
+            pageBackground = Color(0xFF121614),
+            cardBackground = Color(0xFF1C211E),
+            cardBorder = Color(0xFF2D3530),
+            textPrimary = Color(0xFFE8EFEB),
+            textSecondary = Color(0xFF8B9B92),
+            primary = Color(0xFF2DBE8E),
+            onPrimary = Color(0xFF0B0F0D),
+            softPrimaryBackground = Color(0xFF1A3329),
+            softPrimaryForeground = Color(0xFF7FE0BC),
+            segmentTrack = Color(0xFF2D3530),
+            statusOk = Color(0xFF3DBE8E),
+            statusPending = Color(0xFFE8A53D),
+            statusOff = Color(0xFFA0A098),
+        )
+    }
+}
+
+val LocalNavColors = staticCompositionLocalOf { NavColors.light }
+
+/**
  * Central design tokens for the phone navigation UI (2026-10-15 redesign).
  *
- * Authority: .coagent/specs/phone-navigation-ui.md, section "视觉设计（2026-10-15 重设计）/令牌".
- * Every colour, dp and sp used by the navigation screen lives here so no magic numbers are
- * scattered across composables. This is a plain token holder: it installs no global theme and
- * has no side effects. Stateless composables may read it directly.
+ * Dynamic colours (pageBackground, cardBackground, textPrimary, etc.) follow the system
+ * dark/light mode via [LocalNavColors]. Hero card colours (heroBackground, heroArrow, etc.)
+ * are constant because the hero card always mirrors the band display (always dark).
  */
 object NavigationTheme {
 
-    /** Colours taken verbatim from the design token table. */
+    /** Colours — dynamic ones read from [LocalNavColors], hero ones are constant. */
     object Colors {
         /** 页面背景 — full page. */
-        val pageBackground = Color(0xFFF3F5F4)
+        val pageBackground: Color
+            @Composable @ReadOnlyComposable get() = LocalNavColors.current.pageBackground
 
         /** 卡片底 — status card, settings checklist card. */
-        val cardBackground = Color(0xFFFFFFFF)
+        val cardBackground: Color
+            @Composable @ReadOnlyComposable get() = LocalNavColors.current.cardBackground
 
         /** 卡片边框 0.5dp. */
-        val cardBorder = Color(0xFFDFE5E2)
+        val cardBorder: Color
+            @Composable @ReadOnlyComposable get() = LocalNavColors.current.cardBorder
 
         /** 主文字. */
-        val textPrimary = Color(0xFF14201B)
+        val textPrimary: Color
+            @Composable @ReadOnlyComposable get() = LocalNavColors.current.textPrimary
 
         /** 次文字 / 说明. */
-        val textSecondary = Color(0xFF5B6B63)
+        val textSecondary: Color
+            @Composable @ReadOnlyComposable get() = LocalNavColors.current.textSecondary
 
         /** 主色 — primary buttons, selected segment, links; white text goes on top. */
-        val primary = Color(0xFF0F6E56)
+        val primary: Color
+            @Composable @ReadOnlyComposable get() = LocalNavColors.current.primary
 
         /** Text drawn on [primary]. */
-        val onPrimary = Color(0xFFFFFFFF)
+        val onPrimary: Color
+            @Composable @ReadOnlyComposable get() = LocalNavColors.current.onPrimary
 
         /** 柔和主色底 — mode chip. */
-        val softPrimaryBackground = Color(0xFFD8EFE6)
+        val softPrimaryBackground: Color
+            @Composable @ReadOnlyComposable get() = LocalNavColors.current.softPrimaryBackground
 
         /** 柔和主色字 — mode chip. */
-        val softPrimaryForeground = Color(0xFF085041)
+        val softPrimaryForeground: Color
+            @Composable @ReadOnlyComposable get() = LocalNavColors.current.softPrimaryForeground
+
+        // ---- Hero card colours: constant (always dark, mirrors band display) ----
 
         /** 主卡底 — the band mirror card. */
         val heroBackground = Color(0xFF0B0F0D)
@@ -70,17 +141,26 @@ object NavigationTheme {
         /** 主卡小标题. */
         val heroLabel = Color(0xFF7F9A8E)
 
-        /** 模式分段控件轨道底 — r2 终审视觉修正补入. */
-        val segmentTrack = Color(0xFFE4E9E6)
+        /** 主卡圆环关闭/不可用状态色 — 固定值，因主卡始终为深色背景. */
+        val heroOff = Color(0xFF888780)
+
+        // ---- Status colours: dynamic ----
+
+        /** 模式分段控件轨道底. */
+        val segmentTrack: Color
+            @Composable @ReadOnlyComposable get() = LocalNavColors.current.segmentTrack
 
         /** 状态点/正常. */
-        val statusOk = Color(0xFF1D9E75)
+        val statusOk: Color
+            @Composable @ReadOnlyComposable get() = LocalNavColors.current.statusOk
 
         /** 状态点/待确认. */
-        val statusPending = Color(0xFFBA7517)
+        val statusPending: Color
+            @Composable @ReadOnlyComposable get() = LocalNavColors.current.statusPending
 
         /** 状态点/关闭或未知. */
-        val statusOff = Color(0xFF888780)
+        val statusOff: Color
+            @Composable @ReadOnlyComposable get() = LocalNavColors.current.statusOff
 
         /** 警示 — ring and icon of the hero card when permission is missing. */
         val warning = Color(0xFFFFDD00)

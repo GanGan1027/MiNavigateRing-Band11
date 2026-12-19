@@ -137,7 +137,7 @@ private fun ActiveHero(ui: NavigationUiModel) = HeroStage {
 @Composable
 private fun RingHero(ui: NavigationUiModel) = HeroStage {
     val tint = when (ui.phase) {
-        NavigationPhase.BRIDGE_OFF, NavigationPhase.UNAVAILABLE -> NavigationTheme.Colors.statusOff
+        NavigationPhase.BRIDGE_OFF, NavigationPhase.UNAVAILABLE -> NavigationTheme.Colors.heroOff
         else -> NavigationTheme.Colors.heroArrow
     }
     Box(Modifier.size(NavigationTheme.Dimens.ringSize), contentAlignment = Alignment.Center) {

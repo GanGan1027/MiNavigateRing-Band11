@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -103,6 +104,7 @@ private fun contentActions(
 /** The diagnostics page and its "返回导航" branch, unchanged from the previous main page. */
 @Composable
 private fun DebugPage(transport: XiaomiWearableTransport, onBack: () -> Unit) {
+    BackHandler(enabled = true) { onBack() }
     Column(Modifier.safeDrawingPadding()) {
         Button(onClick = onBack) { Text("返回导航") }
         ProbeScreen(transport)
