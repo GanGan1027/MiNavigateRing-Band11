@@ -2,10 +2,9 @@ package com.minavigatering.probe
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.Switch
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,18 +24,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Refresh interval of the last auto launch line: one second, like BackgroundPolicyDiagnostics. */
 private const val AUTO_LAUNCH_REFRESH_INTERVAL_MS = 1_000L
 
-/**
- * Diagnostic entry point for the one-shot wear launch experiment (work order W-739).
- *
- * The run starts only from the button below: nothing here runs on composition, and no
- * service, broadcast receiver or notification listener calls into [WearLaunchProbe].
- * Result lines live in memory only; a new run clears the previous ones.
- * The auto launch switch above the button (work order W-744) only reads and writes
- * [NavigationSettings.autoLaunchBand]; it does not start the experiment.
- */
 @Composable
 fun WearLaunchDiagnostics(transport: XiaomiWearableTransport) {
     val context = LocalContext.current
@@ -46,11 +35,12 @@ fun WearLaunchDiagnostics(transport: XiaomiWearableTransport) {
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         AutoLaunchBandSection()
-        Text("拉起手环导航页（实验）", style = MaterialTheme.typography.titleSmall)
+        Text("拉起手环导航页（实验）", color = NavigationTheme.Colors.textPrimary, fontSize = NavigationTheme.TextSize.diagnosticTitle, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
         Text(
             "先让手环退出导航页回到表盘再点；每个候选之间会停 4 秒，" +
                 "请看手环有没有亮屏、有没有打开导航环页面，并把看到的告诉检视者",
-            style = MaterialTheme.typography.bodySmall,
+            color = NavigationTheme.Colors.textSecondary,
+            fontSize = NavigationTheme.TextSize.caption,
         )
         Button(
             enabled = !running,
@@ -68,18 +58,23 @@ fun WearLaunchDiagnostics(transport: XiaomiWearableTransport) {
                 }
             },
         ) { Text(if (running) "运行中…" else "拉起手环导航页（实验）") }
-        lines.forEach { line -> Text(line, style = MaterialTheme.typography.bodySmall) }
+        lines.forEach { line ->
+            Text(
+                line,
+                color = NavigationTheme.Colors.textSecondary,
+                fontSize = NavigationTheme.TextSize.caption,
+            )
+        }
     }
 }
 
-/** Auto launch explanation plus its switch, shared with the home switch's preference key. */
 @Composable
 private fun AutoLaunchBandSection() {
     val context = LocalContext.current
     val settings = remember { NavigationSettings(context) }
     var autoLaunchBand by remember { mutableStateOf(settings.autoLaunchBand) }
 
-    Text("开始导航时自动拉起手环导航页", style = MaterialTheme.typography.bodySmall)
+    Text("开始导航时自动拉起手环导航页", color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)
     Switch(
         checked = autoLaunchBand,
         onCheckedChange = { value ->
@@ -90,7 +85,6 @@ private fun AutoLaunchBandSection() {
     LastAutoLaunchLine(settings)
 }
 
-/** Last auto launch outcome, refreshed once per second; no record at all reads as 尚无. */
 @Composable
 private fun LastAutoLaunchLine(settings: NavigationSettings) {
     val clock = remember { SimpleDateFormat("HH:mm:ss", Locale.US) }
@@ -107,5 +101,5 @@ private fun LastAutoLaunchLine(settings: NavigationSettings) {
 
     val line = if (text.isEmpty() || atMs <= 0L) "最近一次自动拉起：尚无"
     else "最近一次自动拉起：$text（${clock.format(Date(atMs))}）"
-    Text(line, style = MaterialTheme.typography.bodySmall)
+    Text(line, color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)
 }

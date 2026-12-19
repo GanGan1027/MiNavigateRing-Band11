@@ -108,6 +108,12 @@ object NavigationTheme {
 
         /** 说明与小标题. */
         val caption = 12.sp
+
+        /** 诊断页标题. */
+        val diagnosticTitle = 16.sp
+
+        /** 诊断页大标题. */
+        val diagnosticHeadline = 22.sp
     }
 
     /** Stroke alphas of the hero card's three-layer ring. */

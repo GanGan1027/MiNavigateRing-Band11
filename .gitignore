@@ -1,5 +1,6 @@
 .coagent-worktrees/
 .gradle/
+.jdk/
 **/build/
 local.properties
 node_modules/

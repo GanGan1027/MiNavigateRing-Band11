@@ -10,10 +10,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.PaddingValues
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardColors
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,12 +45,18 @@ import com.minavigatering.probe.navigation.NavigationUiModel
 fun NavigationHeroCard(ui: NavigationUiModel) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(NavigationTheme.Dimens.heroCorner),
-        colors = CardDefaults.cardColors(containerColor = NavigationTheme.Colors.heroBackground),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        cornerRadius = NavigationTheme.Dimens.heroCorner,
+        insideMargin = PaddingValues(
+            horizontal = NavigationTheme.Dimens.heroPadding,
+            vertical = NavigationTheme.Dimens.heroPadding,
+        ),
+        colors = CardColors(
+            color = NavigationTheme.Colors.heroBackground,
+            contentColor = NavigationTheme.Colors.heroHeadline,
+        ),
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(NavigationTheme.Dimens.heroPadding),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(NavigationTheme.Dimens.heroGap),
         ) {
             heroLabelFor(ui.phase)?.let { HeroLabel(it) }

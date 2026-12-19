@@ -2,7 +2,7 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.plugin.compose") version "2.2.20"
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 val signingPropertiesFile = layout.projectDirectory.file("signing/signing.local.properties").asFile
@@ -15,6 +15,7 @@ val signingProperties = Properties().apply {
 android {
     namespace = "com.minavigatering.probe"
     compileSdk = 37
+    compileSdkExtension = 25
 
     defaultConfig {
         applicationId = "com.minavigatering.probe"
@@ -71,6 +72,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
+    implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.5-rc06")
 
     testImplementation("junit:junit:4.13.2")
 }

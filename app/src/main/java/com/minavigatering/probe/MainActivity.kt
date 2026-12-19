@@ -11,16 +11,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,6 +29,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.darkColorScheme
+import top.yukonga.miuix.kmp.theme.lightColorScheme
 import com.minavigatering.probe.WearLaunchDiagnostics
 import com.minavigatering.probe.engine.NavigationEngine
 import com.minavigatering.probe.protocol.NavCodec
@@ -60,10 +62,9 @@ class MainActivity : ComponentActivity() {
         // node, permission and the last SDK error (work order W-625).
         transport.attachDiagnostics(ProbeRuntime.session)
         setContent {
-            MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    NavigationScreen(transport)
-                }
+            val colors = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()
+            MiuixTheme(colors = colors) {
+                NavigationScreen(transport)
             }
         }
     }
@@ -238,25 +239,22 @@ fun ProbeScreen(transport: XiaomiWearableTransport) {
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("MiNavigateRing 探针", style = MaterialTheme.typography.headlineSmall)
-        Text("链路：$linkText")
-        Text("状态：$lastStatus")
-        Text("包名：com.minavigatering.probe")
+        Text("MiNavigateRing 探针", color = NavigationTheme.Colors.textPrimary, fontSize = NavigationTheme.TextSize.diagnosticHeadline, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+        Text("链路：$linkText", color = NavigationTheme.Colors.textPrimary, fontSize = NavigationTheme.TextSize.body)
+        Text("状态：$lastStatus", color = NavigationTheme.Colors.textPrimary, fontSize = NavigationTheme.TextSize.body)
+        Text("包名：com.minavigatering.probe", color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.body)
 
-        // Synthetic fixtures: no Amap notification has been sampled yet, so these samples
-        // are manufactured for protocol/state verification only.
         Text(
             "注意：以下道路名与转向均为合成夹具，不代表已验收的高德真实解析。",
-            style = MaterialTheme.typography.bodySmall,
+            color = NavigationTheme.Colors.textSecondary,
+            fontSize = NavigationTheme.TextSize.caption,
         )
 
-        // Phone-channel diagnostics. These lines describe the phone side only; none of
-        // them is a watch receipt.
-        Text("通道诊断（手机侧，非手环回执）", style = MaterialTheme.typography.titleSmall)
-        Text("宿主服务：$hostText", style = MaterialTheme.typography.bodySmall)
-        Text("节点：$nodeText", style = MaterialTheme.typography.bodySmall)
-        Text("权限：$permissionText", style = MaterialTheme.typography.bodySmall)
-        Text("最近 SDK 错误：$sdkErrorText", style = MaterialTheme.typography.bodySmall)
+        Text("通道诊断（手机侧，非手环回执）", color = NavigationTheme.Colors.textPrimary, fontSize = NavigationTheme.TextSize.diagnosticTitle, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+        Text("宿主服务：$hostText", color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)
+        Text("节点：$nodeText", color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)
+        Text("权限：$permissionText", color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)
+        Text("最近 SDK 错误：$sdkErrorText", color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)
         Button(onClick = { runChannelDiagnostics() }) { Text("刷新通道诊断") }
         Button(onClick = {
             transport.requestDeviceManagerPermission { _, _ ->
@@ -273,7 +271,7 @@ fun ProbeScreen(transport: XiaomiWearableTransport) {
             Text("熄屏定时回归（合成，45秒）")
         }
         Text("定时回归：15秒右转300米，25秒200米，35秒30米，45秒左转100米。仅合成测试。",
-            style = MaterialTheme.typography.bodySmall)
+            color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)
 
         Button(onClick = {
             send(
@@ -365,14 +363,14 @@ fun ProbeScreen(transport: XiaomiWearableTransport) {
             )
         }) { Text("空闲（navStatus=idle，无虚构转向）") }
 
-        Text("最近一次本地报文：", style = MaterialTheme.typography.titleSmall)
-        Text(lastEnvelope ?: "（尚未发送）", style = MaterialTheme.typography.bodySmall)
+        Text("最近一次本地报文：", color = NavigationTheme.Colors.textPrimary, fontSize = NavigationTheme.TextSize.diagnosticTitle, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+        Text(lastEnvelope ?: "（尚未发送）", color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)
 
-        Text("最近一次发送状态：", style = MaterialTheme.typography.titleSmall)
-        Text(sendText, style = MaterialTheme.typography.bodySmall)
+        Text("最近一次发送状态：", color = NavigationTheme.Colors.textPrimary, fontSize = NavigationTheme.TextSize.diagnosticTitle, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+        Text(sendText, color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)
 
-        Text("最近一次回执：", style = MaterialTheme.typography.titleSmall)
-        Text(ackText, style = MaterialTheme.typography.bodySmall)
+        Text("最近一次回执：", color = NavigationTheme.Colors.textPrimary, fontSize = NavigationTheme.TextSize.diagnosticTitle, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+        Text(ackText, color = NavigationTheme.Colors.textSecondary, fontSize = NavigationTheme.TextSize.caption)
     }
 }
 
