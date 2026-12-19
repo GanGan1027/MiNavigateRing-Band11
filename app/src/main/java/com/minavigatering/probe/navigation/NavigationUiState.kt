@@ -77,7 +77,7 @@ private val PHASE_SENTENCES: Map<NavigationPhase, String> = mapOf(
     NavigationPhase.UNAVAILABLE to "暂时没有可用的转向信息。",
     NavigationPhase.ENDED to "需要时请在高德重新开始。",
     NavigationPhase.LISTENER_DISCONNECTED to
-        "已允许读取通知，但系统没有把高德通知交给本应用。请在通知读取设置里把“MiNavigateRing 高德导航”关闭再开启一次，然后回到这里。",
+        "已允许读取通知，但系统没有把高德通知交给本应用。请在通知读取设置里把\u201c导航桥\u201d关闭再开启一次，然后回到这里。",
 )
 
 /** Waiting guidance when the home switch promises the band page will open by itself. */

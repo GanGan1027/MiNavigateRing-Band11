@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -118,7 +119,7 @@ private fun DebugPage(transport: XiaomiWearableTransport, onBack: () -> Unit) {
             title = "连接诊断与调试",
             navigationIcon = {
                 top.yukonga.miuix.kmp.basic.IconButton(onClick = onBack) {
-                    Text("<", color = MiuixTheme.colorScheme.onBackground)
+                    Text("\u2190", color = MiuixTheme.colorScheme.onBackground, fontSize = 22.sp)
                 }
             },
         )
