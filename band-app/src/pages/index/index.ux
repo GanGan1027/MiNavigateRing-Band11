@@ -375,11 +375,11 @@ export default {
   height: 100%;
 }
 .nav-icon {
-  width: 140px;
-  height: 140px;
+  width: 156px;
+  height: 156px;
 }
 .title {
-  font-size: 42px;
+  font-size: 38px;
   font-weight: bold;
   color: #00ff99;
   text-align: center;
@@ -397,24 +397,24 @@ export default {
   width: 100%;
 }
 .distance {
-  font-size: 52px;
+  font-size: 54px;
   font-weight: bold;
   color: #ffffff;
   text-align: center;
   width: 100%;
 }
 .distance-short {
-  font-size: 64px;
+  font-size: 66px;
 }
 .road {
-  font-size: 34px;
+  font-size: 38px;
   font-weight: bold;
   color: #00dfff;
   text-align: center;
   width: 100%;
 }
 .exit {
-  font-size: 26px;
+  font-size: 30px;
   font-weight: bold;
   color: #ffdd00;
   text-align: center;
