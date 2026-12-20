@@ -85,20 +85,10 @@ class FluidCloudReader(
             try {
                 // The OPPO seedling SDK logs under tag "CardWidget_SEEDLING_SUPPORT_SDK(4000011)"
                 // — the parenthesised suffix is part of the tag, so a plain -s filter won't match.
-                // We grab Debug+ lines and filter in-process.  Clear the logcat buffer first
-                // so we don't re-read stale history (old navigation sessions, ended events, etc.)
-                // that would corrupt the current state.
-                try {
-                    if (useShizuku) {
-                        ShizukuManager.newProcess(arrayOf("logcat", "-c"))?.waitFor()
-                    } else {
-                        Runtime.getRuntime().exec(arrayOf("logcat", "-c")).waitFor()
-                    }
-                } catch (e: Exception) {
-                    Log.w(TAG, "Failed to clear logcat buffer: ${e.message}")
-                }
-
-                val cmd = arrayOf("logcat", "-v", "raw", "*:D")
+                // Use -T to only read logs from this moment forward, avoiding stale history
+                // (old navigation sessions, ended events) that would corrupt the current state.
+                val nowDate = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", java.util.Locale.US).format(java.util.Date())
+                val cmd = arrayOf("logcat", "-T", nowDate, "-v", "raw", "*:D")
 
                 process = if (useShizuku) {
                     ShizukuManager.newProcess(cmd)
