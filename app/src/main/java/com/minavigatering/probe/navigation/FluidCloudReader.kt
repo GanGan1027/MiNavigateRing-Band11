@@ -335,7 +335,7 @@ class FluidCloudReader(
     /** Schedule a resend of the latest state after an auto-launch completes. */
     fun scheduleResendAfterLaunch() {
         handler.removeCallbacks(resendAfterLaunch)
-        handler.postDelayed(resendAfterLaunch, 3_000L)
+        handler.postDelayed(resendAfterLaunch, 1_500L)
     }
 
     private fun resendLatestUpdate() {

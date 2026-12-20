@@ -14,7 +14,7 @@ class ForegroundSendPolicy {
 
     companion object {
         /** Minimum gap between two replays of the same `latest` content snapshot. */
-        const val CONTENT_INTERVAL_MS = 10_000L
+        const val CONTENT_INTERVAL_MS = 5_000L
     }
 
     /** Single slot, last-writer-wins: a concurrent UPDATE overwrites an older pending one. */

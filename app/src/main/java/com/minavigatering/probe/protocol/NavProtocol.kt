@@ -33,7 +33,7 @@ object NavProtocol {
     const val CYCLE_THRESHOLD_M = 100
 
     /** Heartbeat period, milliseconds (PROJECT_SPEC.md section 7). */
-    const val HEARTBEAT_PERIOD_MS = 5_000L
+    const val HEARTBEAT_PERIOD_MS = 3_000L
 
     /** Link is "connecting" after this gap without an accepted report (section 7). */
     const val LINK_TIMEOUT_MS = 15_000L
