@@ -53,25 +53,35 @@ App 内置了 `FluidCloudReader`，通过读取系统 logcat 中 `CardWidget_SEE
 
 有两个版本，区别仅在于 logcat 读取方式：
 
-| | v0.8.5（当前主线） | v0.8.4（Shizuku 分支，commit `82bde7e`） |
+| | v0.8.5（当前主线） | v0.8.4（Shizuku 版，commit `82bde7e`） |
 |---|---|---|
 | logcat 读取方式 | `Runtime.exec("logcat")`（app 自身 UID） | `Shizuku.newProcess("logcat")`（shell UID） |
 | 需要 Shizuku | ❌ 不需要 | ✅ 需要安装并激活 |
 | 需要的权限 | `READ_LOGS`（通过 ADB 授予） | Shizuku 授权 |
-| 适用场景 | 大多数 OPPO 设备（关闭"禁用系统优化"即可） | SELinux 严格限制、READ_LOGS 无效的设备 |
+| OPPO 实测 | ❌ SELinux 阻止 app UID 读取其他应用日志 | ✅ 已验证可用 |
 | 代码差异 | 无 Shizuku 依赖，纯 Runtime.exec | 额外集成 Shizuku API v12.2.0 |
 
-**v0.8.5 设置步骤（推荐）**：
+> **OPPO / ColorOS 用户请用 v0.8.4（Shizuku 版）。**
+> 在 OPPO 设备上，SELinux 将 app 进程隔离在 `untrusted_app` 域中，即使授予了 `READ_LOGS` 权限，app 自身 UID 也无法读取其他应用的 logcat 输出。只有 shell UID（2000）在 `log` 组中，可以读取完整日志流。Shizuku 正是以 shell UID 运行进程，从而绕过 SELinux 限制。
+
+**v0.8.4 设置步骤（OPPO / ColorOS 推荐）**：
+
+1. **在系统设置中「禁用系统优化」** — 设置 → 应用管理 → 导航环 → 耗电管理/系统优化 → 选择"禁用系统优化"。OPPO 的 OplusAppStartupManager 会阻止后台应用的服务绑定，禁用系统优化后通知监听服务才能正常绑定。
+2. 安装 [Shizuku](https://shizuku.rikka.app/) 并通过 ADB 或无线调试激活：
+   ```bash
+   adb shell sh /storage/emulated/0/Android/data/moe.shizuku.privileged.api/start.sh
+   ```
+3. 通过 ADB 授权 Shizuku 权限：
+   ```bash
+   adb shell pm grant com.minavigatering.probe moe.shizuku.manager.permission.API_V23
+   ```
+4. 切到 commit `82bde7e` 构建安装，打开 app 后通知监听服务自动连接并启动 FluidCloudReader
+5. FluidCloudReader 以 shell UID 运行 logcat，实时解析流体云导航方向
+
+**v0.8.5 设置步骤（非 OPPO 设备）**：
 
 1. 通过 ADB 授权 READ_LOGS：`adb shell pm grant com.minavigatering.probe android.permission.READ_LOGS`
-2. **关闭**系统设置中「导航环」的"禁用系统优化"——开启该选项反而会导致 logcat 读取异常
-3. FluidCloudReader 自动启动，实时解析流体云导航方向
-
-**v0.8.4 设置步骤（备选，仅当 v0.8.5 无效时）**：
-
-1. 安装 [Shizuku](https://shizuku.rikka.app/) 并通过 ADB 或无线调试激活
-2. 切到 commit `82bde7e` 构建安装，在调试页授权 Shizuku
-3. FluidCloudReader 自动以 shell UID 运行 logcat
+2. FluidCloudReader 自动启动，实时解析流体云导航方向
 
 手环页只有三种显示：
 
@@ -157,7 +167,7 @@ cd .. && node --test band-app/test/startup.test.js band-app/test/session.test.js
 | 手环显示"暂无导航"但高德在导航 | 高德有时只发通用通知没有方向信息，等下一条带转向的通知 |
 | 手环显示"连接中" | 检查导航桥是否开着、小米运动健康是否连着手环、有没有被省电策略限制 |
 | 息屏后不更新 | 系统冻结了后台：确认两个应用都设了自启动 + 无限制 |
-| OPPO 设备上方向不更新 | 确认已授权 READ_LOGS；**关闭**"禁用系统优化"选项；仍不行则用 Shizuku 备选方案（见上方说明） |
+| OPPO 设备上方向不更新 | OPPO 的 SELinux 阻止 app 读取其他应用日志，需用 v0.8.4 Shizuku 版（见上方说明）；同时需在系统设置中「禁用系统优化」，否则通知监听服务无法绑定 |
 
 ## 验证状态
 
