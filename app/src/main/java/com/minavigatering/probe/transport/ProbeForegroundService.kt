@@ -10,10 +10,13 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.content.ComponentName
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
+import android.service.notification.NotificationListenerService
 import android.util.Log
+import com.minavigatering.probe.navigation.AmapNotificationService
 import com.minavigatering.probe.protocol.NavCodec
 import com.minavigatering.probe.protocol.NavProtocol
 import com.minavigatering.probe.protocol.StateMessage
@@ -74,11 +77,17 @@ class ProbeForegroundService : Service() {
 
         /** The one timeline log tag; every recording component writes the same short sink text. */
         private const val TIMELINE_TAG = "MiRingTimeline"
+
+        /** Minimum gap between requestRebind calls from the heartbeat thread. */
+        private const val FGS_REBIND_MIN_INTERVAL_MS = 15_000L
     }
 
     private var thread: Thread? = null
     private var cpuLease: CpuLease? = null
     @Volatile private var testSequence: TimedProbeSequence? = null
+
+    /** Elapsed stamp of the last requestRebind call from the heartbeat thread. */
+    @Volatile private var lastFgsRebindMs: Long = 0L
 
     /** Tracks the dynamic registration so unregister never runs twice (onDestroy races STOP). */
     @Volatile private var systemEventsRegistered = false
@@ -245,6 +254,24 @@ class ProbeForegroundService : Service() {
                 // UPDATE interrupted a sleep/node wait: send the newest snapshot next round.
             } catch (t: Throwable) {
                 android.util.Log.w("MiRingService", "heartbeat round failed: ${t.message}")
+            }
+
+            // --- Notification listener health check (FGS thread, not frozen by OPPO) ---
+            // The AmapNotificationService's Handler-based rebind checker is frozen when
+            // OPPO sends the app to background.  This heartbeat loop runs on a real Java
+            // thread that is NOT frozen, so we check here every 5 seconds.
+            if (!AmapNotificationService.isConnected) {
+                val now = SystemClock.elapsedRealtime()
+                if (now - lastFgsRebindMs >= FGS_REBIND_MIN_INTERVAL_MS) {
+                    lastFgsRebindMs = now
+                    try {
+                        val component = ComponentName(this, AmapNotificationService::class.java)
+                        NotificationListenerService.requestRebind(component)
+                        Log.i("MiRingService", "FGS rebind requested (listener disconnected)")
+                    } catch (e: RuntimeException) {
+                        Log.w("MiRingService", "FGS rebind failed: ${e.message}")
+                    }
+                }
             }
         }
     }

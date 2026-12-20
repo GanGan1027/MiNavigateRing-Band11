@@ -41,10 +41,10 @@ class AmapNotificationService : NotificationListenerService() {
         private const val RESEND_AFTER_LAUNCH_MS = 3_000L
 
         /** Interval for periodic listener reconnection checks. */
-        private const val REBIND_CHECK_INTERVAL_MS = 15_000L
+        private const val REBIND_CHECK_INTERVAL_MS = 10_000L
 
         /** Minimum gap between requestRebind attempts to avoid spamming the system. */
-        private const val REBIND_MIN_INTERVAL_MS = 30_000L
+        private const val REBIND_MIN_INTERVAL_MS = 15_000L
     }
     private val handler = Handler(Looper.getMainLooper())
     private val turns = AmapTurnTracker(System.currentTimeMillis().toString(36))
@@ -92,7 +92,10 @@ class AmapNotificationService : NotificationListenerService() {
         // OPPO/ColorOS's OplusAppStartupManager can kill the listener binding when the
         // app goes to background.  requestRebind() asks the system to rebind — this is
         // exactly what happens when the user manually toggles notification access off/on.
+        // Also schedule a delayed retry in case the immediate requestRebind is throttled
+        // or ignored by the system.
         requestRebindQuietly()
+        handler.postDelayed({ requestRebindQuietly() }, 5_000L)
     }
 
     /**
@@ -123,8 +126,10 @@ class AmapNotificationService : NotificationListenerService() {
     private val rebindChecker = object : Runnable {
         override fun run() {
             if (connected == null) {
-                Log.d(TAG, "Rebind checker: listener not connected, requesting rebind")
+                Log.i(TAG, "Rebind checker: listener not connected, requesting rebind")
                 requestRebindQuietly()
+            } else {
+                Log.d(TAG, "Rebind checker: listener OK")
             }
             handler.postDelayed(this, REBIND_CHECK_INTERVAL_MS)
         }
