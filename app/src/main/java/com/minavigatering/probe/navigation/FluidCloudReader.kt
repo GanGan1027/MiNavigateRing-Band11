@@ -171,9 +171,24 @@ class FluidCloudReader(
 
             // Skip duplicate updates (高德 pushes the same first_desc every second).
             if (firstDesc == lastFirstDesc) {
-                // Still refresh the stale timeout — the seedling stream is alive.
-                if (tracked) scheduleStaleTimeout()
-                return
+                // If the session lost its state (e.g. app was killed and restarted
+                // by the FGS without onListenerConnected firing), republish the
+                // current instruction so the UI picks it up again.  A restore-id
+                // means the state was reconstructed from disk (strippedRecovery)
+                // and has no real action/distance — republish to replace it.
+                val state = ProbeRuntime.session.latestState
+                val needsRepublish = !tracked ||
+                    state == null ||
+                    state.id.startsWith(NavigationSettings.RESTORE_ID_PREFIX) ||
+                    state.navStatus != "active"
+                if (needsRepublish) {
+                    Log.d(TAG, "parseLine: dedup skip but session state stale — force republish (tracked=$tracked state=${state?.id?.take(20)}/${state?.navStatus})")
+                    lastFirstDesc = null // reset so the branch below publishes
+                } else {
+                    // Still refresh the stale timeout — the seedling stream is alive.
+                    if (tracked) scheduleStaleTimeout()
+                    return
+                }
             }
             lastFirstDesc = firstDesc
 
