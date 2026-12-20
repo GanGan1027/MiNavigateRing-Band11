@@ -329,6 +329,19 @@ class FluidCloudReader(
             } catch (e: RuntimeException) {
                 ProbeRuntime.session.onSubmitFailed("后台更新未启动，请打开导航桥")
             }
+        } else {
+            // Session not running (app killed/restarted, user hasn't opened it).
+            // Start the FGS with START action so it begins the heartbeat loop and
+            // sends this state to the band — same as AmapNotificationService.tryRestoreStart.
+            try {
+                context.startForegroundService(
+                    android.content.Intent(context, ProbeForegroundService::class.java)
+                        .setAction(ProbeActions.START)
+                        .putExtra(ProbeForegroundService.EXTRA_STATE, NavCodec.encodeToString(state))
+                )
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "tryRestoreStart failed: ${e.javaClass.simpleName}")
+            }
         }
     }
 

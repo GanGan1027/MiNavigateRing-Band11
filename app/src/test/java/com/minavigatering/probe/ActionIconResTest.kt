@@ -10,8 +10,13 @@ class ActionIconResTest {
 
     @Test
     fun allowedActionsMapToIconsAndUnknownActionsMapToNull() {
-        assertEquals(14, NavProtocol.ALLOWED_ACTIONS.size)
+        assertEquals(15, NavProtocol.ALLOWED_ACTIONS.size)
         for (action in NavProtocol.ALLOWED_ACTIONS) {
+            // open-area is a status hint, not a turn — it has no directional icon.
+            if (action == "open-area") {
+                assertNull(actionIconRes(action))
+                continue
+            }
             assertNotNull(action, actionIconRes(action))
         }
         assertNull(actionIconRes("not-an-action"))
