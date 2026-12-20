@@ -20,6 +20,8 @@
 <script>
 const TICK_INTERVAL_MS = 1000;
 const ACTION_LABELS = require("../../common/codec").ACTION_LABELS;
+const NAV_ENDED_TITLE = require("../../common/codec").NAV_ENDED_TITLE;
+const EXIT_DELAY_MS = 2000;
 
 // Official memory advice (https://iot.mi.com/vela/quickapp/zh/guide/best-practice/memory.html):
 // a page object should be updated in place and must not be reassigned when the
@@ -108,6 +110,7 @@ export default {
   // The app never initialised: show that explicitly instead of looking like a
   // fresh page waiting for a connection.
   applyAbnormal() {
+    this.cancelExit();
     setIfChanged(this, "iconSrc", "");
     setIfChanged(this, "title", "异常初始化");
     setIfChanged(this, "diagReady", "异常初始化");
@@ -269,6 +272,31 @@ export default {
     }
   },
 
+  // Schedule the page to exit after EXIT_DELAY_MS. Only one exit timer
+  // is ever armed; a second call before it fires is a no-op.
+  scheduleExit() {
+    if (this.exitTimer != null) {
+      return;
+    }
+    this.exitTimer = setTimeout(() => {
+      this.exitTimer = null;
+      try {
+        this.$app.exit();
+      } catch (err) {
+        // Best effort: if exit() is unavailable, the page simply stays.
+      }
+    }, EXIT_DELAY_MS);
+  },
+
+  // Cancel a pending exit timer. Called when a new active navigation
+  // frame arrives while the "导航结束" screen was still showing.
+  cancelExit() {
+    if (this.exitTimer != null) {
+      clearTimeout(this.exitTimer);
+      this.exitTimer = null;
+    }
+  },
+
   onInit() {
     this.clearTickTimer();
     // The 30 s GC guard and the minute bucket are anchored here, once.
@@ -293,6 +321,7 @@ export default {
 
   onHide() {
     this.clearTickTimer();
+    this.cancelExit();
     // One extra best-effort release when the page leaves the screen, on top of
     // the 60 s tick limiter, and it re-arms that limiter.
     this.ensurePerfState();
@@ -302,8 +331,9 @@ export default {
 
   onDestroy() {
     // Do not touch the session here: leaving the page must not erase the
-    // latest state. Only the local timer goes away.
+    // latest state. Only the local timers go away.
     this.clearTickTimer();
+    this.cancelExit();
   },
 
   tick() {
@@ -324,7 +354,18 @@ export default {
   // only a write whose value is already there is skipped.
   applyDisplay(display) {
     const d = display || {};
+    const prevTitle = this.title;
     setIfChanged(this, "title", d.title);
+
+    // Auto-exit: when navigation ends (title becomes "导航结束"),
+    // start a 2-second countdown to close the page. If a new active
+    // navigation arrives before the countdown fires, cancel it.
+    if (d.title === NAV_ENDED_TITLE && prevTitle !== NAV_ENDED_TITLE) {
+      this.scheduleExit();
+    } else if (d.title !== NAV_ENDED_TITLE && prevTitle === NAV_ENDED_TITLE) {
+      this.cancelExit();
+    }
+
     const action = ACTION_BY_TITLE[d.title];
     setIfChanged(this, "iconSrc", action === undefined ? "" : "/common/images/" + action + ".png");
     // Every template `if` reads one single boolean field, so the presence of

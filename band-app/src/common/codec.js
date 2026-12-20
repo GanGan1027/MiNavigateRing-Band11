@@ -153,6 +153,7 @@ function thresholdFor(mode) {
 // status or unknown action) shares one title, so the band never shows a stale
 // or guessed direction.
 const NO_NAVIGATION_TITLE = "暂无导航";
+const NAV_ENDED_TITLE = "导航结束";
 
 // Pure display reducer. Never returns a fallback action of "straight".
 function reduceDisplay(prev, message, nowMs) {
@@ -181,10 +182,11 @@ function reduceDisplay(prev, message, nowMs) {
     });
   }
 
-  // 3. navigation explicitly ended.
+  // 3. navigation explicitly ended — show a distinct title so the page
+  //    can detect it and auto-exit after a brief delay.
   if (m.navStatus === "ended") {
     return Object.assign({}, base, {
-      title: NO_NAVIGATION_TITLE,
+      title: NAV_ENDED_TITLE,
       distanceM: null,
       roadName: "",
       exitLabel: "",
@@ -290,6 +292,7 @@ module.exports = {
   ACTION_LABELS,
   VALID_ACTIONS,
   NO_NAVIGATION_TITLE,
+  NAV_ENDED_TITLE,
   decodeMessage,
   reduceDisplay,
   tick,

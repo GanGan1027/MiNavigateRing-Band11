@@ -67,7 +67,7 @@ test("ended navigation shows ended title with no vibration", () => {
     { navStatus: "ended", sentAtMs: T0 },
     T0
   );
-  assert.strictEqual(d.title, "暂无导航");
+  assert.strictEqual(d.title, codec.NAV_ENDED_TITLE);
   assert.strictEqual(d.vibrate, false);
 });
 

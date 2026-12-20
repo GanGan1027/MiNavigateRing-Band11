@@ -138,6 +138,8 @@ const COUNTED_METHODS = [
   "bumpLife",
   "armTickTimer",
   "clearTickTimer",
+  "scheduleExit",
+  "cancelExit",
   "toggleDebug",
   "ensurePerfState",
   "gcDue",
