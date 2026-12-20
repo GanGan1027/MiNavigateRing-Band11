@@ -43,7 +43,7 @@ class FluidCloudReader(
         private const val PROVIDER_KEY = "com.autonavi.minimap"
 
         /** Minimum interval between two published states, to avoid flooding the band. */
-        private const val MIN_PUBLISH_INTERVAL_MS = 2_000L
+        private const val MIN_PUBLISH_INTERVAL_MS = 1_000L
 
         /** Grace period after the last seedling update before we consider navigation ended. */
         private const val STALE_TIMEOUT_MS = 10_000L
@@ -86,7 +86,18 @@ class FluidCloudReader(
                 // The OPPO seedling SDK logs under tag "CardWidget_SEEDLING_SUPPORT_SDK(4000011)"
                 // — the parenthesised suffix is part of the tag, so a plain -s filter won't match.
                 // We grab Debug+ lines and filter in-process.  Clear the logcat buffer first
-                // so we don't re-read stale history on every restart.
+                // so we don't re-read stale history (old navigation sessions, ended events, etc.)
+                // that would corrupt the current state.
+                try {
+                    if (useShizuku) {
+                        ShizukuManager.newProcess(arrayOf("logcat", "-c"))?.waitFor()
+                    } else {
+                        Runtime.getRuntime().exec(arrayOf("logcat", "-c")).waitFor()
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to clear logcat buffer: ${e.message}")
+                }
+
                 val cmd = arrayOf("logcat", "-v", "raw", "*:D")
 
                 process = if (useShizuku) {
@@ -295,8 +306,14 @@ class FluidCloudReader(
     private fun publish(instruction: AmapInstruction, settings: NavigationSettings) {
         val now = System.currentTimeMillis()
         // Throttle: don't publish more than once per MIN_PUBLISH_INTERVAL_MS,
-        // unless it's an ended/unrecognized closeout.
-        if (instruction.status == "active" && now - lastPublishedAtMs < MIN_PUBLISH_INTERVAL_MS) {
+        // unless it's an ended/unrecognized closeout, or the current state is
+        // non-active (ended/unrecognized) and we're trying to publish a real
+        // active instruction — this is a recovery from a stale state and
+        // should go through immediately.
+        val currentState = ProbeRuntime.session.latestState
+        val isRecovery = instruction.status == "active" &&
+            (currentState == null || currentState.navStatus != "active")
+        if (instruction.status == "active" && !isRecovery && now - lastPublishedAtMs < MIN_PUBLISH_INTERVAL_MS) {
             Log.d(TAG, "publish: throttled (now=$now last=$lastPublishedAtMs)")
             return
         }
