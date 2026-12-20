@@ -140,8 +140,6 @@ const COUNTED_METHODS = [
   "clearTickTimer",
   "scheduleExit",
   "cancelExit",
-  "scheduleNoNavExit",
-  "cancelNoNavExit",
   "toggleDebug",
   "ensurePerfState",
   "gcDue",
@@ -326,7 +324,7 @@ test("app.ux onCreate wires a working host and renders a left turn", () => {
 test("every ACTION_LABELS icon is a native 168x168 8-bit RGBA PNG", () => {
   const codec = require(path.join(srcDir, "common", "codec.js"));
   const ids = Object.keys(codec.ACTION_LABELS);
-  assert.strictEqual(ids.length, 15, "ACTION_LABELS must expose 15 actions");
+  assert.strictEqual(ids.length, 14, "ACTION_LABELS must expose 14 actions");
   for (const id of ids) {
     const file = path.join(srcDir, "common", "images", id + ".png");
     assert.ok(fs.existsSync(file), "missing icon /common/images/" + id + ".png");
