@@ -17,15 +17,19 @@ class WearAutoLaunchPolicy {
 
     /**
      * Decision for one navigation-start signal. The checks run in a fixed order: setting, bridge,
-     * node, page alive, already launched. Only the first fully satisfied call of a session
-     * records "launched"; every skip leaves that record untouched.
+     * node, already launched. Only the first fully satisfied call of a session records "launched";
+     * every skip leaves that record untouched.
+     *
+     * The former PAGE_ALIVE check (skip if a recent ACK proved the band page was answering)
+     * was removed because heartbeat ACKs arrive every 5 seconds regardless of whether the
+     * navigation ring page is actually on screen — the check could never distinguish "page
+     * is showing" from "background service is alive", so it blocked every auto-launch.
      */
     fun onNavigationStarted(input: WearAutoLaunchInput): WearAutoLaunchDecision {
         synchronized(lock) {
             if (!input.settingOn) return WearAutoLaunchDecision.Skip(SETTING_OFF)
             if (!input.bridgeOn) return WearAutoLaunchDecision.Skip(BRIDGE_OFF)
             if (!input.nodePresent) return WearAutoLaunchDecision.Skip(NO_NODE)
-            if (isPageAnswering(input.ackAgeMs)) return WearAutoLaunchDecision.Skip(PAGE_ALIVE)
             if (launchedThisSession) return WearAutoLaunchDecision.Skip(ALREADY_LAUNCHED)
             launchedThisSession = true
             return WearAutoLaunchDecision.Launch
@@ -39,11 +43,6 @@ class WearAutoLaunchPolicy {
         }
     }
 
-    /** A recent enough ack means the page is already up and answering, so launching is redundant. */
-    private fun isPageAnswering(ackAgeMs: Long?): Boolean {
-        return ackAgeMs != null && ackAgeMs <= PAGE_ALIVE_WINDOW_MS
-    }
-
     companion object {
         /** The auto-launch setting is off. */
         const val SETTING_OFF: String = "SETTING_OFF"
@@ -54,14 +53,8 @@ class WearAutoLaunchPolicy {
         /** No band node is present. */
         const val NO_NODE: String = "NO_NODE"
 
-        /** The band page is already alive and answering, so no launch is needed. */
-        const val PAGE_ALIVE: String = "PAGE_ALIVE"
-
         /** This session already launched once. */
         const val ALREADY_LAUNCHED: String = "ALREADY_LAUNCHED"
-
-        /** An ack no older than this window counts as "the page is answering". */
-        const val PAGE_ALIVE_WINDOW_MS: Long = 20_000L
     }
 }
 
@@ -71,13 +64,11 @@ class WearAutoLaunchPolicy {
  * @param settingOn the user's auto-launch setting.
  * @param bridgeOn whether the phone-to-band bridge is currently on.
  * @param nodePresent whether a band node is present.
- * @param ackAgeMs milliseconds since the most recent band ack, or null when there was none.
  */
 data class WearAutoLaunchInput(
     val settingOn: Boolean,
     val bridgeOn: Boolean,
     val nodePresent: Boolean,
-    val ackAgeMs: Long?,
 )
 
 /** Result of one navigation-start signal. */
@@ -90,8 +81,7 @@ sealed class WearAutoLaunchDecision {
      * Do not launch.
      *
      * @param reason one of [WearAutoLaunchPolicy.SETTING_OFF], [WearAutoLaunchPolicy.BRIDGE_OFF],
-     *   [WearAutoLaunchPolicy.NO_NODE], [WearAutoLaunchPolicy.PAGE_ALIVE],
-     *   [WearAutoLaunchPolicy.ALREADY_LAUNCHED].
+     *   [WearAutoLaunchPolicy.NO_NODE], [WearAutoLaunchPolicy.ALREADY_LAUNCHED].
      */
     data class Skip(val reason: String) : WearAutoLaunchDecision()
 }

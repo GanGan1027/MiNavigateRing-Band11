@@ -1,7 +1,6 @@
 package com.minavigatering.probe.transport
 
 import android.content.Context
-import android.os.SystemClock
 import android.util.Log
 import com.minavigatering.probe.navigation.NavigationSettings
 import com.xiaomi.xms.wearable.Wearable
@@ -78,14 +77,8 @@ object WearAutoLaunch {
             settingOn = settings.autoLaunchBand,
             bridgeOn = settings.enabled,
             nodePresent = !nodeId.isNullOrBlank(),
-            ackAgeMs = ackAgeMs(),
         )
     }
-
-    /** Milliseconds since the newest band ack, or null when no ack was ever recorded. */
-    private fun ackAgeMs(): Long? =
-        RuntimeTimeline.shared.lastSeen(TimelineEvent.ACK_RECEIVED)
-            ?.let { SystemClock.elapsedRealtime() - it.elapsedMs }
 
     /** Installed flag read only through listeners; a false or throwing call ends the attempt. */
     private fun checkInstalled(request: LaunchRequest) {
