@@ -64,6 +64,15 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- Shizuku provider: allows spawning logcat as shell UID to bypass
+             OPPO/ColorOS SELinux restrictions on reading other apps' logs. -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:multiprocess="false"
+            android:enabled="true"
+            android:exported="true" />
     </application>
 
 </manifest>

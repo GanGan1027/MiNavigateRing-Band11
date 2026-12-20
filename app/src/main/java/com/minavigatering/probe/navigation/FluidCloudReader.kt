@@ -63,14 +63,35 @@ class FluidCloudReader(
 
     fun start() {
         if (!running.compareAndSet(false, true)) return
-        Log.i(TAG, "Starting fluid-cloud logcat reader")
+
+        // Decide which logcat backend to use.
+        val shizukuAvail = ShizukuManager.isAvailable
+        val shizukuPerm = ShizukuManager.hasPermission
+        val useShizuku = shizukuPerm
+        val backend = if (useShizuku) "Shizuku (shell UID)" else "Runtime.exec (app UID — limited)"
+        Log.i(TAG, "Starting fluid-cloud logcat reader (backend=$backend, shizukuAvail=$shizukuAvail, shizukuPerm=$shizukuPerm)")
+
         Thread({
             try {
                 // The OPPO seedling SDK logs under tag "CardWidget_SEEDLING_SUPPORT_SDK(4000011)"
                 // — the parenthesised suffix is part of the tag, so a plain -s filter won't match.
                 // We grab Debug+ lines and filter in-process.
                 val cmd = arrayOf("logcat", "-v", "raw", "*:D")
-                process = Runtime.getRuntime().exec(cmd)
+
+                // Prefer Shizuku (shell UID → can read all logs on OPPO/ColorOS).
+                // Fall back to Runtime.exec (app UID → only own logs, effectively useless
+                // for fluid-cloud reading on OPPO but works on other devices).
+                process = if (useShizuku) {
+                    ShizukuManager.newProcess(cmd)
+                } else {
+                    Runtime.getRuntime().exec(cmd)
+                }
+
+                if (process == null) {
+                    Log.w(TAG, "Failed to start logcat process (Shizuku newProcess returned null)")
+                    return@Thread
+                }
+
                 val reader = BufferedReader(InputStreamReader(process!!.inputStream))
                 var lineCount = 0
                 var matchCount = 0

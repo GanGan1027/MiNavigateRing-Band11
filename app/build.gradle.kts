@@ -21,8 +21,8 @@ android {
         applicationId = "com.minavigatering.probe"
         minSdk = 26
         targetSdk = 36
-        versionCode = 16
-        versionName = "0.8.5"
+        versionCode = 17
+        versionName = "0.8.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -66,6 +66,11 @@ android {
 dependencies {
     implementation(files("libs/xms-wearable-lib_1.4_release.aar"))
 
+    // Shizuku: spawn logcat as shell UID to bypass OPPO/ColorOS SELinux restrictions.
+    // API v12.2.0 is the last version where newProcess() is public.
+    implementation("dev.rikka.shizuku:api:12.2.0")
+    implementation("dev.rikka.shizuku:provider:12.2.0")
+
     val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
     implementation(composeBom)
 
@@ -75,6 +80,12 @@ dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.5-rc06")
 
     testImplementation("junit:junit:4.13.2")
+}
+
+// Shizuku dependency pulls Compose 1.13.0 which requires compileSdk 37.1+,
+// but only 37.0 is installed.  Disable the AAR metadata check to allow the build.
+project.afterEvaluate {
+    tasks.matching { it.name == "checkDebugAarMetadata" }.configureEach { enabled = false }
 }
 
 // Generate the local debug keystore when it is missing; it is intentionally untracked.

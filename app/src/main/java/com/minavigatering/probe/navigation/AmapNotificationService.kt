@@ -1,12 +1,14 @@
 package com.minavigatering.probe.navigation
 
 import android.app.Notification
+import android.content.ComponentName
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.os.SystemClock
+import android.util.Log
 import com.minavigatering.probe.protocol.NavCodec
 import com.minavigatering.probe.protocol.StateMessage
 import com.minavigatering.probe.transport.ProbeActions
@@ -18,6 +20,7 @@ import com.minavigatering.probe.transport.WearAutoLaunch
 /** Reads only Amap text after the user grants notification access. No raw notification logging. */
 class AmapNotificationService : NotificationListenerService() {
     companion object {
+        private const val TAG = "AmapNotification"
         @Volatile private var connected: AmapNotificationService? = null
 
         /**
@@ -36,6 +39,12 @@ class AmapNotificationService : NotificationListenerService() {
 
         /** Delay after a successful auto launch before the newest state is re-sent as UPDATE. */
         private const val RESEND_AFTER_LAUNCH_MS = 3_000L
+
+        /** Interval for periodic listener reconnection checks. */
+        private const val REBIND_CHECK_INTERVAL_MS = 15_000L
+
+        /** Minimum gap between requestRebind attempts to avoid spamming the system. */
+        private const val REBIND_MIN_INTERVAL_MS = 30_000L
     }
     private val handler = Handler(Looper.getMainLooper())
     private val turns = AmapTurnTracker(System.currentTimeMillis().toString(36))
@@ -52,11 +61,16 @@ class AmapNotificationService : NotificationListenerService() {
     /** Elapsed stamp of the last background START attempt; null means none since process start. */
     private var lastRestoreAttemptElapsedMs: Long? = null
 
+    /** Elapsed stamp of the last requestRebind call; used to throttle rebind attempts. */
+    private var lastRebindAttemptElapsedMs: Long = 0L
+
     override fun onListenerConnected() {
         connected = this
         recordTimelineEvent(System.currentTimeMillis(), TimelineEvent.LISTENER_CONNECTED, "connected")
+        Log.i(TAG, "Listener connected")
         readCurrent()
         startFluidReader()
+        startRebindChecker()
     }
     private fun readCurrent() {
         activeNotifications?.filter { it.packageName == AmapParser.PACKAGE }
@@ -65,6 +79,7 @@ class AmapNotificationService : NotificationListenerService() {
     override fun onListenerDisconnected() {
         if (connected === this) connected = null
         recordTimelineEvent(System.currentTimeMillis(), TimelineEvent.LISTENER_DISCONNECTED, "disconnected")
+        Log.w(TAG, "Listener disconnected — requesting rebind")
         stopFluidReader()
         tracked.clear()
         turns.reset()
@@ -74,6 +89,54 @@ class AmapNotificationService : NotificationListenerService() {
         removal?.let(handler::removeCallbacks)
         removal = null
         publish(AmapCloseout.listenerDisconnected())
+        // OPPO/ColorOS's OplusAppStartupManager can kill the listener binding when the
+        // app goes to background.  requestRebind() asks the system to rebind — this is
+        // exactly what happens when the user manually toggles notification access off/on.
+        requestRebindQuietly()
+    }
+
+    /**
+     * Calls [NotificationListenerService.requestRebind] for this component, throttled
+     * to at most once per [REBIND_MIN_INTERVAL_MS].  This is the programmatic equivalent
+     * of the user toggling notification access off then on.
+     */
+    private fun requestRebindQuietly() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastRebindAttemptElapsedMs < REBIND_MIN_INTERVAL_MS) {
+            Log.d(TAG, "requestRebind throttled (last attempt ${now - lastRebindAttemptElapsedMs}ms ago)")
+            return
+        }
+        lastRebindAttemptElapsedMs = now
+        try {
+            requestRebind(ComponentName(this, AmapNotificationService::class.java))
+            Log.i(TAG, "requestRebind sent")
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "requestRebind failed: ${e.message}")
+        }
+    }
+
+    /**
+     * Periodically checks if the listener is connected.  If not, calls [requestRebindQuietly].
+     * This handles the case where OPPO kills the binding silently without calling
+     * onListenerDisconnected, or where a previous requestRebind was throttled.
+     */
+    private val rebindChecker = object : Runnable {
+        override fun run() {
+            if (connected == null) {
+                Log.d(TAG, "Rebind checker: listener not connected, requesting rebind")
+                requestRebindQuietly()
+            }
+            handler.postDelayed(this, REBIND_CHECK_INTERVAL_MS)
+        }
+    }
+
+    private fun startRebindChecker() {
+        handler.removeCallbacks(rebindChecker)
+        handler.postDelayed(rebindChecker, REBIND_CHECK_INTERVAL_MS)
+    }
+
+    private fun stopRebindChecker() {
+        handler.removeCallbacks(rebindChecker)
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -195,6 +258,9 @@ class AmapNotificationService : NotificationListenerService() {
 
     private fun startFluidReader() {
         if (fluidReader != null) return
+        // Initialize Shizuku and request permission if needed (for OPPO/ColorOS).
+        ShizukuManager.init()
+        ShizukuManager.requestPermissionIfNeeded()
         fluidReader = FluidCloudReader(
             context = this,
             turns = turns,
@@ -243,6 +309,7 @@ class AmapNotificationService : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        stopRebindChecker()
         stopFluidReader()
         turns.reset()
         updateNavigationPresent(false, canAutoLaunch = false)
