@@ -70,7 +70,9 @@ object AmapParser {
         if (found?.second == "arrive" && !navigationContext && !sessionActive) return null
 
         // Ads, weather and generic Amap notices are not navigation.
-        if (!navigationContext && !(match != null && (found != null || "掉头" in text)) && found?.second != "arrive") {
+        // But when a session is already active, a valid turn direction (including "直行"
+        // without distance or explicit navigation context) should not be filtered out.
+        if (!navigationContext && !sessionActive && !(match != null && (found != null || "掉头" in text)) && found?.second != "arrive") {
             return null
         }
 
