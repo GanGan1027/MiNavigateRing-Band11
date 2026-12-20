@@ -45,6 +45,26 @@
 - 手机端应用代码里没有任何网络请求；它只读取高德（`com.autonavi.minimap`）的通知，不读其他应用的通知。
 - 导航开始时，手机会自动调用 SDK 的 `launchWearApp` 把手环上的导航页拉起来（默认开，可在诊断页关闭）。
 
+### OPPO / ColorOS / OnePlus 设备的流体云
+
+在 OPPO 系（ColorOS / OxygenOS）设备上，高德通过 **Seedling SDK 流体云** 推送导航方向（如"16米后右转"），而不是写在通知文字里。通知栏文字始终是"正在为您步行导航>>"，不含转向信息。
+
+App 内置了 `FluidCloudReader`，通过读取系统 logcat 中 `CardWidget_SEEDLING_SUPPORT_SDK` 标签的日志来获取流体云导航数据。
+
+**默认方式（推荐，无需额外工具）**：
+
+1. 在「导航环」调试页授权 `READ_LOGS` 权限（或通过 ADB：`adb shell pm grant com.minavigatering.probe android.permission.READ_LOGS`）
+2. **关闭**系统设置中「导航环」的"禁用系统优化"——开启该选项反而会导致 logcat 读取异常
+3. FluidCloudReader 自动启动，实时解析流体云导航方向
+
+**Shizuku 备选方案**：
+
+如果默认方式无效（部分 OPPO 设备的 SELinux 策略阻止第三方 app 读取其他 app 的 logcat），可以使用 [Shizuku](https://shizuku.rikka.app/) 以 shell UID 运行 logcat：
+
+1. 安装 Shizuku 并通过 ADB 或无线调试激活
+2. 在「导航环」调试页点击"授权 Shizuku"
+3. FluidCloudReader 自动切换到 Shizuku 后端
+
 手环页只有三种显示：
 
 | 手环显示 | 什么时候 |
@@ -129,6 +149,7 @@ cd .. && node --test band-app/test/startup.test.js band-app/test/session.test.js
 | 手环显示"暂无导航"但高德在导航 | 高德有时只发通用通知没有方向信息，等下一条带转向的通知 |
 | 手环显示"连接中" | 检查导航桥是否开着、小米运动健康是否连着手环、有没有被省电策略限制 |
 | 息屏后不更新 | 系统冻结了后台：确认两个应用都设了自启动 + 无限制 |
+| OPPO 设备上方向不更新 | 确认已授权 READ_LOGS；**关闭**"禁用系统优化"选项；仍不行则用 Shizuku 备选方案（见上方说明） |
 
 ## 验证状态
 
