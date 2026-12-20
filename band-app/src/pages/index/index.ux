@@ -21,7 +21,9 @@
 const TICK_INTERVAL_MS = 1000;
 const ACTION_LABELS = require("../../common/codec").ACTION_LABELS;
 const NAV_ENDED_TITLE = require("../../common/codec").NAV_ENDED_TITLE;
+const NO_NAVIGATION_TITLE = require("../../common/codec").NO_NAVIGATION_TITLE;
 const EXIT_DELAY_MS = 2000;
+const NO_NAV_EXIT_MS = 30000;
 
 // Official memory advice (https://iot.mi.com/vela/quickapp/zh/guide/best-practice/memory.html):
 // a page object should be updated in place and must not be reassigned when the
@@ -111,6 +113,7 @@ export default {
   // fresh page waiting for a connection.
   applyAbnormal() {
     this.cancelExit();
+    this.cancelNoNavExit();
     setIfChanged(this, "iconSrc", "");
     setIfChanged(this, "title", "异常初始化");
     setIfChanged(this, "diagReady", "异常初始化");
@@ -297,6 +300,29 @@ export default {
     }
   },
 
+  // Schedule exit after NO_NAV_EXIT_MS in "暂无导航" state.
+  // Only armed once; cancelled when title changes away from "暂无导航".
+  scheduleNoNavExit() {
+    if (this.noNavExitTimer != null) {
+      return;
+    }
+    this.noNavExitTimer = setTimeout(() => {
+      this.noNavExitTimer = null;
+      try {
+        this.$app.exit();
+      } catch (err) {
+        // Best effort.
+      }
+    }, NO_NAV_EXIT_MS);
+  },
+
+  cancelNoNavExit() {
+    if (this.noNavExitTimer != null) {
+      clearTimeout(this.noNavExitTimer);
+      this.noNavExitTimer = null;
+    }
+  },
+
   onInit() {
     this.clearTickTimer();
     // The 30 s GC guard and the minute bucket are anchored here, once.
@@ -322,6 +348,7 @@ export default {
   onHide() {
     this.clearTickTimer();
     this.cancelExit();
+    this.cancelNoNavExit();
     // One extra best-effort release when the page leaves the screen, on top of
     // the 60 s tick limiter, and it re-arms that limiter.
     this.ensurePerfState();
@@ -334,6 +361,7 @@ export default {
     // latest state. Only the local timers go away.
     this.clearTickTimer();
     this.cancelExit();
+    this.cancelNoNavExit();
   },
 
   tick() {
@@ -364,6 +392,14 @@ export default {
       this.scheduleExit();
     } else if (d.title !== NAV_ENDED_TITLE && prevTitle === NAV_ENDED_TITLE) {
       this.cancelExit();
+    }
+
+    // Auto-exit after 30s of "暂无导航" — the phone side is either not
+    // navigating or the session was never properly established.
+    if (d.title === NO_NAVIGATION_TITLE && prevTitle !== NO_NAVIGATION_TITLE) {
+      this.scheduleNoNavExit();
+    } else if (d.title !== NO_NAVIGATION_TITLE && prevTitle === NO_NAVIGATION_TITLE) {
+      this.cancelNoNavExit();
     }
 
     const action = ACTION_BY_TITLE[d.title];
