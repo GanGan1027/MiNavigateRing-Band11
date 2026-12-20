@@ -190,6 +190,14 @@ class AmapNotificationService : NotificationListenerService() {
             WearAutoLaunch.onNavigationEnded()
             handler.removeCallbacks(resendAfterLaunch)
             publish(AmapCloseout.navigationEnded())
+        } else if (instruction.status == "unrecognized" && fluidReader != null) {
+            // On OPPO/ColorOS, EXTRA_TEXT is always "正在为您步行导航>>" which parses
+            // as unrecognized.  When the FluidCloudReader is active and supplying real
+            // turn instructions, don't let the notification path's unrecognized state
+            // overwrite the good active state — just track the key for removal detection.
+            tracked.add(sbn.key)
+            updateNavigationPresent(true, canAutoLaunch = false)
+            Log.d(TAG, "Notification parsed as unrecognized but FluidCloudReader is active — skipping publish to avoid overwriting good state")
         } else {
             tracked.add(sbn.key)
             updateNavigationPresent(tracked.isNotEmpty(), canAutoLaunch = instruction.action != "arrive")
