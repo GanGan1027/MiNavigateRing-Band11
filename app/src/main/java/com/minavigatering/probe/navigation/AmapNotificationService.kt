@@ -42,6 +42,9 @@ class AmapNotificationService : NotificationListenerService() {
     private val tracked = mutableSetOf<String>()
     private var removal: Runnable? = null
 
+    /** Fluid-cloud logcat reader for OPPO/ColorOS where 高德 pushes nav text via Seedling SDK. */
+    private var fluidReader: FluidCloudReader? = null
+
     /** The newest published state, kept in memory so a resend needs no restore pass. */
     private var latestPublished: StateMessage? = null
     private val resendAfterLaunch = Runnable { resendLatestUpdate() }
@@ -52,7 +55,9 @@ class AmapNotificationService : NotificationListenerService() {
     override fun onListenerConnected() {
         connected = this
         recordTimelineEvent(System.currentTimeMillis(), TimelineEvent.LISTENER_CONNECTED, "connected")
+        ShizukuManager.init()
         readCurrent()
+        startFluidReader()
     }
     private fun readCurrent() {
         activeNotifications?.filter { it.packageName == AmapParser.PACKAGE }
@@ -61,6 +66,7 @@ class AmapNotificationService : NotificationListenerService() {
     override fun onListenerDisconnected() {
         if (connected === this) connected = null
         recordTimelineEvent(System.currentTimeMillis(), TimelineEvent.LISTENER_DISCONNECTED, "disconnected")
+        stopFluidReader()
         tracked.clear()
         turns.reset()
         updateNavigationPresent(tracked.isNotEmpty(), canAutoLaunch = false)
@@ -186,6 +192,45 @@ class AmapNotificationService : NotificationListenerService() {
         if (!previous && present && canAutoLaunch) WearAutoLaunch.onNavigationStarted(this, ::scheduleResendAfterLaunch)
     }
 
+    // ---- Fluid-cloud (OPPO/ColorOS Seedling SDK) logcat tap ----
+
+    private fun startFluidReader() {
+        if (fluidReader != null) return
+        // Request Shizuku permission if available but not yet granted.
+        // This shows a system dialog the first time; subsequent calls are no-ops.
+        ShizukuManager.requestPermissionIfNeeded()
+        fluidReader = FluidCloudReader(
+            context = this,
+            turns = turns,
+            onNavigationPresent = ::onFluidNavigationPresent,
+        ).also { it.start() }
+    }
+
+    private fun stopFluidReader() {
+        fluidReader?.stop()
+        fluidReader = null
+    }
+
+    /**
+     * Called from [FluidCloudReader] when the fluid-cloud stream indicates navigation
+     * started or ended.  We merge this with the notification-based [tracked] set: if
+     * either source says navigation is present, the wake-lease stays on.
+     */
+    private fun onFluidNavigationPresent(present: Boolean, canAutoLaunch: Boolean) {
+        // The notification listener's tracked set is the primary source; fluid cloud
+        // only supplements.  If notifications already track a session, don't override.
+        if (present) {
+            if (tracked.isEmpty()) updateNavigationPresent(true, canAutoLaunch)
+        } else {
+            // Only clear if notifications also have nothing tracked.
+            if (tracked.isEmpty()) {
+                updateNavigationPresent(false, false)
+                WearAutoLaunch.onNavigationEnded()
+                handler.removeCallbacks(resendAfterLaunch)
+            }
+        }
+    }
+
     /** One pending resend per launch; a newer launch replaces the older timer. */
     private fun scheduleResendAfterLaunch() {
         handler.removeCallbacks(resendAfterLaunch)
@@ -202,6 +247,7 @@ class AmapNotificationService : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        stopFluidReader()
         turns.reset()
         updateNavigationPresent(false, canAutoLaunch = false)
         WearAutoLaunch.onNavigationEnded()

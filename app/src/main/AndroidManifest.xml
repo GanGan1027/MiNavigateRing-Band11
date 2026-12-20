@@ -14,6 +14,12 @@
          the probe also monitors it, so the network state permission is declared here. -->
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
 
+    <!-- On OPPO/ColorOS, 高德 pushes navigation text through the Seedling SDK (fluid cloud)
+         instead of notification extras.  This permission lets the app tap the system logcat
+         stream where the Seedling SDK prints the full navigation payload.  Granted via ADB:
+         adb shell pm grant com.minavigatering.probe android.permission.READ_LOGS -->
+    <uses-permission android:name="android.permission.READ_LOGS" />
+
     <!-- The interconnect SDK binds to the official companion apps by package name. -->
     <queries>
         <package android:name="com.mi.health" />
@@ -58,6 +64,15 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- Shizuku provider: enables the app to run shell-UID logcat for fluid-cloud reading. -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:multiprocess="false"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
     </application>
 
 </manifest>

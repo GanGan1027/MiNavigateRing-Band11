@@ -1,0 +1,303 @@
+package com.minavigatering.probe.navigation
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import com.minavigatering.probe.protocol.NavCodec
+import com.minavigatering.probe.protocol.StateMessage
+import com.minavigatering.probe.transport.ProbeActions
+import com.minavigatering.probe.transport.ProbeForegroundService
+import com.minavigatering.probe.transport.ProbeRuntime
+import com.minavigatering.probe.transport.TimelineEvent
+import com.minavigatering.probe.transport.WearAutoLaunch
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * On OPPO/ColorOS, 高德 maps pushes navigation instructions ("17米后右转") through the
+ * SeedlingSupportSDK fluid-cloud channel — NOT through the notification text extras.
+ * The notification bar text stays a constant "正在为您步行导航>>" regardless of the
+ * actual turn.  This reader taps the system logcat stream where
+ * [CardWidget_SEEDLING_SUPPORT_SDK] prints the full JSON payload every second,
+ * extracts [eventBody.first_desc], and feeds it to [AmapParser] just like a
+ * notification text field.
+ *
+ * **Logcat access on OPPO/ColorOS:**
+ * The app's own UID is in the `untrusted_app` SELinux domain, which cannot read
+ * other apps' logcat output even with `READ_LOGS` granted.  To work around this,
+ * the reader uses [ShizukuManager] to spawn logcat as the shell user (UID 2000),
+ * which is in the `log` group and can read the full logcat stream.
+ *
+ * The user must install Shizuku and activate it via ADB once.  If Shizuku is not
+ * available, the reader falls back to the app's own logcat (which will only see
+ * its own logs — effectively a no-op for fluid-cloud reading, but keeps the
+ * session tracking alive via the notification listener).
+ */
+class FluidCloudReader(
+    private val context: Context,
+    private val turns: AmapTurnTracker,
+    private val onNavigationPresent: (Boolean, Boolean) -> Unit,
+) {
+    companion object {
+        private const val TAG = "FluidCloudReader"
+        private const val PROVIDER_KEY = "com.autonavi.minimap"
+
+        /** Minimum interval between two published states, to avoid flooding the band. */
+        private const val MIN_PUBLISH_INTERVAL_MS = 2_000L
+
+        /** Grace period after the last seedling update before we consider navigation ended. */
+        private const val STALE_TIMEOUT_MS = 10_000L
+    }
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val running = AtomicBoolean(false)
+    private var process: Process? = null
+    private var lastPublishedAtMs = 0L
+    private var lastFirstDesc: String? = null
+    private var tracked = false
+    private var staleRunnable: Runnable? = null
+
+    /** The newest published state, kept for resend after auto-launch. */
+    private var latestPublished: StateMessage? = null
+    private val resendAfterLaunch = Runnable { resendLatestUpdate() }
+
+    fun start() {
+        if (!running.compareAndSet(false, true)) return
+
+        // Decide which logcat backend to use.
+        val shizukuAvail = ShizukuManager.isAvailable
+        val shizukuPerm = ShizukuManager.hasPermission
+        val useShizuku = shizukuPerm
+        val backend = if (useShizuku) "Shizuku (shell UID)" else "Runtime.exec (app UID — limited)"
+        Log.i(TAG, "Starting fluid-cloud logcat reader (backend=$backend, shizukuAvail=$shizukuAvail, shizukuPerm=$shizukuPerm)")
+
+        Thread({
+            try {
+                // The OPPO seedling SDK logs under tag "CardWidget_SEEDLING_SUPPORT_SDK(4000011)"
+                // — the parenthesised suffix is part of the tag, so a plain -s filter won't match.
+                // We grab Debug+ lines and filter in-process.
+                val cmd = arrayOf("logcat", "-v", "raw", "*:D")
+
+                // Prefer Shizuku (shell UID → can read all logs).
+                // Fall back to Runtime.exec (app UID → only own logs, effectively useless
+                // for fluid-cloud reading but keeps the session tracking alive).
+                process = if (useShizuku) {
+                    ShizukuManager.newProcess(cmd)
+                } else {
+                    Runtime.getRuntime().exec(cmd)
+                }
+
+                if (process == null) {
+                    Log.w(TAG, "Failed to start logcat process (Shizuku newProcess returned null)")
+                    return@Thread
+                }
+
+                val reader = BufferedReader(InputStreamReader(process!!.inputStream))
+                var lineCount = 0
+                var matchCount = 0
+                while (running.get()) {
+                    val line = reader.readLine() ?: break
+                    lineCount++
+                    // Fast reject: only inspect lines that carry our JSON payload.
+                    if (!line.contains("paramsJSON:") || !line.contains("autonavi")) continue
+                    matchCount++
+                    if (matchCount <= 3) {
+                        Log.d(TAG, "Matched logcat line #$matchCount (total read=$lineCount): ${line.take(200)}")
+                    }
+                    parseLine(line)
+                }
+                Log.i(TAG, "Logcat stream ended: read=$lineCount matched=$matchCount")
+            } catch (e: Exception) {
+                if (running.get()) Log.w(TAG, "Logcat stream ended: ${e.message}")
+            } finally {
+                running.set(false)
+                Log.i(TAG, "Fluid-cloud logcat reader stopped")
+            }
+        }, "fluid-cloud-reader").start()
+    }
+
+    fun stop() {
+        running.set(false)
+        try { process?.destroy() } catch (_: Exception) {}
+        process = null
+        handler.removeCallbacks(staleRunnable ?: Runnable {})
+        handler.removeCallbacks(resendAfterLaunch)
+        if (tracked) {
+            tracked = false
+            onNavigationPresent(false, false)
+        }
+    }
+
+    private fun parseLine(line: String) {
+        // With "-v raw", logcat outputs only the message text (no tag/timestamp prefix).
+        // The message looks like:
+        // (OT_IOdfd_2) buildIntelligentParams,paramsJSON:{"serviceProvider":"com.autonavi.minimap",...}
+        val jsonMarker = "paramsJSON:"
+        val idx = line.indexOf(jsonMarker)
+        if (idx < 0) {
+            Log.d(TAG, "parseLine: no paramsJSON marker found")
+            return
+        }
+        val jsonStr = line.substring(idx + jsonMarker.length).trim()
+        try {
+            val root = JSONObject(jsonStr)
+            val provider = root.optString("serviceProvider")
+            if (provider != PROVIDER_KEY) {
+                Log.d(TAG, "parseLine: provider mismatch='$provider'")
+                return
+            }
+
+            val eventBody = root.optJSONObject("eventBody") ?: run {
+                Log.d(TAG, "parseLine: no eventBody")
+                return
+            }
+            val status = eventBody.optInt("status", -1)
+            val firstDesc = eventBody.optString("first_desc", "")
+            val secondDesc = eventBody.optString("second_desc", "")
+
+            Log.d(TAG, "parseLine: status=$status first='$firstDesc' second='$secondDesc' last='$lastFirstDesc'")
+
+            // status 2 = navigating; status 3 = ended
+            if (status == 3 || firstDesc.contains("导航已结束") || firstDesc.contains("结束导航")) {
+                Log.d(TAG, "parseLine → handleEnded (status=$status)")
+                handleEnded()
+                return
+            }
+
+            if (firstDesc.isBlank()) {
+                Log.d(TAG, "parseLine: firstDesc blank, skipping")
+                return
+            }
+
+            // Skip duplicate updates (高德 pushes the same first_desc every second).
+            if (firstDesc == lastFirstDesc) {
+                // Still refresh the stale timeout — the seedling stream is alive.
+                if (tracked) scheduleStaleTimeout()
+                return
+            }
+            lastFirstDesc = firstDesc
+
+            // Combine first_desc + second_desc for the parser; second_desc often = "高德导航中"
+            val combined = if (secondDesc.isNotBlank()) "$firstDesc\n$secondDesc" else firstDesc
+            Log.d(TAG, "parseLine → handleNavigationText: '$combined'")
+            handleNavigationText(combined)
+        } catch (e: Exception) {
+            Log.w(TAG, "parseLine: JSON parse error: ${e.message}, json='${jsonStr.take(150)}'")
+        }
+    }
+
+    private fun handleNavigationText(text: String) {
+        val settings = NavigationSettings(context)
+        if (!settings.enabled) {
+            Log.d(TAG, "handleNavigationText: bridge disabled, skipping")
+            return
+        }
+
+        val sessionActive = tracked
+        val instruction = AmapParser.parse(AmapParser.PACKAGE, listOf(text), sessionActive = sessionActive)
+        Log.d(TAG, "handleNavigationText: parsed instruction=$instruction sessionActive=$sessionActive")
+
+        if (instruction == null || instruction.status == "unrecognized") {
+            // Even if the parser doesn't recognise a turn, the seedling data proves
+            // navigation is active.  Track the session so a subsequent recognised
+            // turn is not filtered.  But don't publish an "unrecognized" state from
+            // the fluid cloud alone — wait for a real instruction.
+            Log.d(TAG, "handleNavigationText: instruction null/unrecognized, tracking session only")
+            if (!tracked) {
+                tracked = true
+                onNavigationPresent(true, true)
+            }
+            scheduleStaleTimeout()
+            return
+        }
+
+        if (!tracked) {
+            tracked = true
+            onNavigationPresent(true, instruction.action != "arrive")
+        }
+        scheduleStaleTimeout()
+        Log.d(TAG, "handleNavigationText → publish: action=${instruction.action} dist=${instruction.distanceM}")
+        publish(instruction, settings)
+    }
+
+    private fun handleEnded() {
+        if (!tracked) return
+        tracked = false
+        lastFirstDesc = null
+        staleRunnable?.let(handler::removeCallbacks)
+        onNavigationPresent(false, false)
+        WearAutoLaunch.onNavigationEnded()
+        handler.removeCallbacks(resendAfterLaunch)
+        publish(AmapCloseout.navigationEnded(), NavigationSettings(context))
+    }
+
+    private fun scheduleStaleTimeout() {
+        staleRunnable?.let(handler::removeCallbacks)
+        staleRunnable = Runnable {
+            if (tracked) {
+                Log.w(TAG, "No fluid-cloud update for ${STALE_TIMEOUT_MS}ms, treating as session end")
+                tracked = false
+                lastFirstDesc = null
+                onNavigationPresent(false, false)
+                WearAutoLaunch.onNavigationEnded()
+                handler.removeCallbacks(resendAfterLaunch)
+                publish(AmapCloseout.afterRemovalGrace(true) ?: return@Runnable, NavigationSettings(context))
+            }
+        }.also { handler.postDelayed(it, STALE_TIMEOUT_MS) }
+    }
+
+    private fun publish(instruction: AmapInstruction, settings: NavigationSettings) {
+        val now = System.currentTimeMillis()
+        // Throttle: don't publish more than once per MIN_PUBLISH_INTERVAL_MS,
+        // unless it's an ended/unrecognized closeout.
+        if (instruction.status == "active" && now - lastPublishedAtMs < MIN_PUBLISH_INTERVAL_MS) {
+            Log.d(TAG, "publish: throttled (now=$now last=$lastPublishedAtMs)")
+            return
+        }
+        lastPublishedAtMs = now
+        Log.i(TAG, "publish: action=${instruction.action} dist=${instruction.distanceM} road='${instruction.roadName}' status=${instruction.status} sessionRunning=${ProbeRuntime.session.running}")
+
+        val state = StateMessage(
+            id = "fluid-$now", sentAtMs = now, navStatus = instruction.status,
+            action = instruction.action, distanceM = instruction.distanceM,
+            roadName = instruction.roadName, exitNumber = instruction.exitNumber,
+            actionId = turns.actionId(instruction), mode = settings.mode,
+        )
+        settings.save(state)
+        latestPublished = state
+        recordTimelineEvent(now, TimelineEvent.AMAP_NOTIFICATION_ACTIVE, "fluid:${instruction.status}")
+        if (ProbeRuntime.session.running) {
+            try {
+                context.startService(
+                    android.content.Intent(context, ProbeForegroundService::class.java)
+                        .setAction(ProbeActions.UPDATE)
+                        .putExtra(ProbeForegroundService.EXTRA_STATE, NavCodec.encodeToString(state))
+                )
+            } catch (e: RuntimeException) {
+                ProbeRuntime.session.onSubmitFailed("后台更新未启动，请打开导航桥")
+            }
+        }
+    }
+
+    /** Schedule a resend of the latest state after an auto-launch completes. */
+    fun scheduleResendAfterLaunch() {
+        handler.removeCallbacks(resendAfterLaunch)
+        handler.postDelayed(resendAfterLaunch, 3_000L)
+    }
+
+    private fun resendLatestUpdate() {
+        val state = latestPublished ?: return
+        try {
+            context.startService(
+                android.content.Intent(context, ProbeForegroundService::class.java)
+                    .setAction(ProbeActions.UPDATE)
+                    .putExtra(ProbeForegroundService.EXTRA_STATE, NavCodec.encodeToString(state))
+            )
+        } catch (e: RuntimeException) {
+            ProbeRuntime.session.onSubmitFailed("后台更新未启动，请打开导航桥")
+        }
+    }
+}

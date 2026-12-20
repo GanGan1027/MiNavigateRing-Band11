@@ -73,7 +73,9 @@ object AmapParser {
         // Ads, weather and generic Amap notices are not navigation.
         // But when a session is already active, a valid turn direction (including "直行"
         // without distance or explicit navigation context) should not be filtered out.
-        if (!navigationContext && !sessionActive && !(match != null && (found != null || "掉头" in text)) && found?.second != "arrive") {
+        // "open-area" is a genuine navigation instruction and is always allowed through,
+        // like "arrive", because it often appears without navigation context keywords.
+        if (!navigationContext && !sessionActive && !(match != null && (found != null || "掉头" in text)) && found?.second != "arrive" && found?.second != "open-area") {
             return null
         }
 
