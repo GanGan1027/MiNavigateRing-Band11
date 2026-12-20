@@ -25,16 +25,13 @@ import java.util.concurrent.atomic.AtomicBoolean
  * extracts [eventBody.first_desc], and feeds it to [AmapParser] just like a
  * notification text field.
  *
- * **Logcat access on OPPO/ColorOS:**
- * The app's own UID is in the `untrusted_app` SELinux domain, which cannot read
- * other apps' logcat output even with `READ_LOGS` granted.  To work around this,
- * the reader uses [ShizukuManager] to spawn logcat as the shell user (UID 2000),
- * which is in the `log` group and can read the full logcat stream.
+ * Requires `android.permission.READ_LOGS` in the manifest plus a runtime grant
+ * (`adb shell pm grant … android.permission.READ_LOGS`).  On OPPO/ColorOS the
+ * permission is granted via ADB; keep "禁用系统优化" **off** — enabling it breaks
+ * logcat access.
  *
- * The user must install Shizuku and activate it via ADB once.  If Shizuku is not
- * available, the reader falls back to the app's own logcat (which will only see
- * its own logs — effectively a no-op for fluid-cloud reading, but keeps the
- * session tracking alive via the notification listener).
+ * For devices where SELinux blocks READ_LOGS, a Shizuku-based fallback exists
+ * in the git history (commit 82bde7e); see README for details.
  */
 class FluidCloudReader(
     private val context: Context,
@@ -66,35 +63,14 @@ class FluidCloudReader(
 
     fun start() {
         if (!running.compareAndSet(false, true)) return
-
-        // Decide which logcat backend to use.
-        val shizukuAvail = ShizukuManager.isAvailable
-        val shizukuPerm = ShizukuManager.hasPermission
-        val useShizuku = shizukuPerm
-        val backend = if (useShizuku) "Shizuku (shell UID)" else "Runtime.exec (app UID — limited)"
-        Log.i(TAG, "Starting fluid-cloud logcat reader (backend=$backend, shizukuAvail=$shizukuAvail, shizukuPerm=$shizukuPerm)")
-
+        Log.i(TAG, "Starting fluid-cloud logcat reader")
         Thread({
             try {
                 // The OPPO seedling SDK logs under tag "CardWidget_SEEDLING_SUPPORT_SDK(4000011)"
                 // — the parenthesised suffix is part of the tag, so a plain -s filter won't match.
                 // We grab Debug+ lines and filter in-process.
                 val cmd = arrayOf("logcat", "-v", "raw", "*:D")
-
-                // Prefer Shizuku (shell UID → can read all logs).
-                // Fall back to Runtime.exec (app UID → only own logs, effectively useless
-                // for fluid-cloud reading but keeps the session tracking alive).
-                process = if (useShizuku) {
-                    ShizukuManager.newProcess(cmd)
-                } else {
-                    Runtime.getRuntime().exec(cmd)
-                }
-
-                if (process == null) {
-                    Log.w(TAG, "Failed to start logcat process (Shizuku newProcess returned null)")
-                    return@Thread
-                }
-
+                process = Runtime.getRuntime().exec(cmd)
                 val reader = BufferedReader(InputStreamReader(process!!.inputStream))
                 var lineCount = 0
                 var matchCount = 0

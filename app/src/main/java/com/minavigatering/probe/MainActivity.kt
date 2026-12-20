@@ -314,7 +314,6 @@ fun ProbeScreen(transport: XiaomiWearableTransport) {
         RuntimeTimelineDiagnostics()
         BackgroundPolicyDiagnostics()
         WearLaunchDiagnostics(transport)
-        ShizukuDiagnostics()
 
         SmallTitle("会话控制")
         DiagCard {
@@ -574,67 +573,4 @@ private fun DiagStatusRow(label: String, value: String, ok: Boolean) {
 /** Runs [block] on the UI thread when the composable is hosted by an activity. */
 private fun runOnUiThreadCompat(block: () -> Unit) {
     Handler(Looper.getMainLooper()).post(block)
-}
-
-/**
- * Shows Shizuku connection status and lets the user request permission.
- *
- * On OPPO/ColorOS, the fluid-cloud reader needs Shizuku to run logcat as
- * shell UID — the app's own UID cannot read other apps' logs even with
- * READ_LOGS granted, due to SELinux policy.
- */
-@Composable
-private fun ShizukuDiagnostics() {
-    var shizukuAvailable by remember { mutableStateOf(false) }
-    var hasPermission by remember { mutableStateOf(false) }
-    val context = LocalContext.current
-
-    LaunchedEffect(Unit) {
-        while (true) {
-            shizukuAvailable = com.minavigatering.probe.navigation.ShizukuManager.isAvailable
-            hasPermission = com.minavigatering.probe.navigation.ShizukuManager.hasPermission
-            kotlinx.coroutines.delay(2000)
-        }
-    }
-
-    SmallTitle("流体云（Shizuku）")
-    DiagCard {
-        DiagStatusRow("Shizuku 运行", if (shizukuAvailable) "已连接" else "未运行", shizukuAvailable)
-        DiagStatusRow("授权状态", if (hasPermission) "已授权" else "未授权", hasPermission)
-        if (!shizukuAvailable) {
-            Text(
-                "OPPO/ColorOS 上，高德导航方向通过流体云推送，不在通知文字中。" +
-                "需要 Shizuku 以 shell 权限读取 logcat 来获取导航方向。" +
-                "请安装 Shizuku 并通过 ADB 激活。",
-                color = MiuixTheme.colorScheme.onBackgroundVariant,
-                fontSize = NavigationTheme.TextSize.caption,
-            )
-            TextButton(
-                text = "安装 Shizuku",
-                onClick = {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/"))
-                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    context.startActivity(intent)
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        } else if (!hasPermission) {
-            Text(
-                "Shizuku 已运行但未授权本应用。点击下方按钮授权。",
-                color = MiuixTheme.colorScheme.onBackgroundVariant,
-                fontSize = NavigationTheme.TextSize.caption,
-            )
-            TextButton(
-                text = "授权 Shizuku",
-                onClick = { com.minavigatering.probe.navigation.ShizukuManager.requestPermissionIfNeeded() },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        } else {
-            Text(
-                "Shizuku 已就绪，流体云读取器将以 shell 权限运行 logcat。",
-                color = MiuixTheme.colorScheme.onBackgroundVariant,
-                fontSize = NavigationTheme.TextSize.caption,
-            )
-        }
-    }
 }

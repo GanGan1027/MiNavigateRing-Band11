@@ -55,7 +55,6 @@ class AmapNotificationService : NotificationListenerService() {
     override fun onListenerConnected() {
         connected = this
         recordTimelineEvent(System.currentTimeMillis(), TimelineEvent.LISTENER_CONNECTED, "connected")
-        ShizukuManager.init()
         readCurrent()
         startFluidReader()
     }
@@ -196,9 +195,6 @@ class AmapNotificationService : NotificationListenerService() {
 
     private fun startFluidReader() {
         if (fluidReader != null) return
-        // Request Shizuku permission if available but not yet granted.
-        // This shows a system dialog the first time; subsequent calls are no-ops.
-        ShizukuManager.requestPermissionIfNeeded()
         fluidReader = FluidCloudReader(
             context = this,
             turns = turns,

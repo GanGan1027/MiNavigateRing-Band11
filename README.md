@@ -47,23 +47,31 @@
 
 ### OPPO / ColorOS / OnePlus 设备的流体云
 
-在 OPPO 系（ColorOS / OxygenOS）设备上，高德通过 **Seedling SDK 流体云** 推送导航方向（如"16米后右转"），而不是写在通知文字里。通知栏文字始终是"正在为您步行导航>>"，不含转向信息。
+在 OPPO 系（ColorOS / OxygenOS）设备上，高德通过 **Seedling SDK 流体云** 推送导航方向（如"16米后右转"），而不是写在通知文字里。通知栏文字始终是"正在您步行导航>>"，不含转向信息。
 
 App 内置了 `FluidCloudReader`，通过读取系统 logcat 中 `CardWidget_SEEDLING_SUPPORT_SDK` 标签的日志来获取流体云导航数据。
 
-**默认方式（推荐，无需额外工具）**：
+有两个版本，区别仅在于 logcat 读取方式：
 
-1. 在「导航环」调试页授权 `READ_LOGS` 权限（或通过 ADB：`adb shell pm grant com.minavigatering.probe android.permission.READ_LOGS`）
+| | v0.8.5（当前主线） | v0.8.4（Shizuku 分支，commit `82bde7e`） |
+|---|---|---|
+| logcat 读取方式 | `Runtime.exec("logcat")`（app 自身 UID） | `Shizuku.newProcess("logcat")`（shell UID） |
+| 需要 Shizuku | ❌ 不需要 | ✅ 需要安装并激活 |
+| 需要的权限 | `READ_LOGS`（通过 ADB 授予） | Shizuku 授权 |
+| 适用场景 | 大多数 OPPO 设备（关闭"禁用系统优化"即可） | SELinux 严格限制、READ_LOGS 无效的设备 |
+| 代码差异 | 无 Shizuku 依赖，纯 Runtime.exec | 额外集成 Shizuku API v12.2.0 |
+
+**v0.8.5 设置步骤（推荐）**：
+
+1. 通过 ADB 授权 READ_LOGS：`adb shell pm grant com.minavigatering.probe android.permission.READ_LOGS`
 2. **关闭**系统设置中「导航环」的"禁用系统优化"——开启该选项反而会导致 logcat 读取异常
 3. FluidCloudReader 自动启动，实时解析流体云导航方向
 
-**Shizuku 备选方案**：
+**v0.8.4 设置步骤（备选，仅当 v0.8.5 无效时）**：
 
-如果默认方式无效（部分 OPPO 设备的 SELinux 策略阻止第三方 app 读取其他 app 的 logcat），可以使用 [Shizuku](https://shizuku.rikka.app/) 以 shell UID 运行 logcat：
-
-1. 安装 Shizuku 并通过 ADB 或无线调试激活
-2. 在「导航环」调试页点击"授权 Shizuku"
-3. FluidCloudReader 自动切换到 Shizuku 后端
+1. 安装 [Shizuku](https://shizuku.rikka.app/) 并通过 ADB 或无线调试激活
+2. 切到 commit `82bde7e` 构建安装，在调试页授权 Shizuku
+3. FluidCloudReader 自动以 shell UID 运行 logcat
 
 手环页只有三种显示：
 
