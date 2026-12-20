@@ -21,8 +21,8 @@ android {
         applicationId = "com.minavigatering.probe"
         minSdk = 26
         targetSdk = 36
-        versionCode = 28
-        versionName = "0.8.17"
+        versionCode = 29
+        versionName = "0.8.18"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

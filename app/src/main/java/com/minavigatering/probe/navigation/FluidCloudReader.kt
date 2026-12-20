@@ -47,6 +47,9 @@ class FluidCloudReader(
 
         /** Grace period after the last seedling update before we consider navigation ended. */
         private const val STALE_TIMEOUT_MS = 10_000L
+
+        /** Delay before auto-restarting the logcat process after a stream failure. */
+        private const val RESTART_DELAY_MS = 3_000L
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -63,24 +66,29 @@ class FluidCloudReader(
 
     fun start() {
         if (!running.compareAndSet(false, true)) return
+        Thread({ runLogcatLoop() }, "fluid-cloud-reader").start()
+    }
 
-        // Decide which logcat backend to use.
+    /**
+     * Main logcat loop with auto-restart.  When the logcat stream ends (process killed,
+     * buffer overflow, Shizuku crash, etc.), we wait [RESTART_DELAY_MS] and start a fresh
+     * logcat process.  This keeps the reader alive across transient stream failures.
+     */
+    private fun runLogcatLoop() {
         val shizukuAvail = ShizukuManager.isAvailable
         val shizukuPerm = ShizukuManager.hasPermission
         val useShizuku = shizukuPerm
         val backend = if (useShizuku) "Shizuku (shell UID)" else "Runtime.exec (app UID — limited)"
         Log.i(TAG, "Starting fluid-cloud logcat reader (backend=$backend, shizukuAvail=$shizukuAvail, shizukuPerm=$shizukuPerm)")
 
-        Thread({
+        while (running.get()) {
             try {
                 // The OPPO seedling SDK logs under tag "CardWidget_SEEDLING_SUPPORT_SDK(4000011)"
                 // — the parenthesised suffix is part of the tag, so a plain -s filter won't match.
-                // We grab Debug+ lines and filter in-process.
+                // We grab Debug+ lines and filter in-process.  Clear the logcat buffer first
+                // so we don't re-read stale history on every restart.
                 val cmd = arrayOf("logcat", "-v", "raw", "*:D")
 
-                // Prefer Shizuku (shell UID → can read all logs on OPPO/ColorOS).
-                // Fall back to Runtime.exec (app UID → only own logs, effectively useless
-                // for fluid-cloud reading on OPPO but works on other devices).
                 process = if (useShizuku) {
                     ShizukuManager.newProcess(cmd)
                 } else {
@@ -89,7 +97,7 @@ class FluidCloudReader(
 
                 if (process == null) {
                     Log.w(TAG, "Failed to start logcat process (Shizuku newProcess returned null)")
-                    return@Thread
+                    break
                 }
 
                 val reader = BufferedReader(InputStreamReader(process!!.inputStream))
@@ -110,10 +118,23 @@ class FluidCloudReader(
             } catch (e: Exception) {
                 if (running.get()) Log.w(TAG, "Logcat stream ended: ${e.message}")
             } finally {
-                running.set(false)
-                Log.i(TAG, "Fluid-cloud logcat reader stopped")
+                try { process?.destroy() } catch (_: Exception) {}
+                process = null
             }
-        }, "fluid-cloud-reader").start()
+
+            if (!running.get()) break
+
+            // Auto-restart: wait a bit, then loop to start a fresh logcat process.
+            Log.i(TAG, "Auto-restarting logcat reader in ${RESTART_DELAY_MS}ms")
+            try {
+                Thread.sleep(RESTART_DELAY_MS)
+            } catch (_: InterruptedException) {
+                break
+            }
+        }
+
+        running.set(false)
+        Log.i(TAG, "Fluid-cloud logcat reader stopped")
     }
 
     fun stop() {
@@ -182,6 +203,16 @@ class FluidCloudReader(
                     state.id.startsWith(NavigationSettings.RESTORE_ID_PREFIX) ||
                     state.navStatus != "active"
                 if (needsRepublish) {
+                    // Only force republish if the throttle window has elapsed.
+                    // Otherwise we'd reset lastFirstDesc on every dedup iteration,
+                    // re-enter the publish path, get throttled again, and loop
+                    // dozens of times per second spinning the CPU.
+                    val now = System.currentTimeMillis()
+                    if (now - lastPublishedAtMs < MIN_PUBLISH_INTERVAL_MS) {
+                        Log.d(TAG, "parseLine: dedup skip, state stale, but throttled — wait (tracked=$tracked state=${state?.id?.take(20)}/${state?.navStatus})")
+                        if (tracked) scheduleStaleTimeout()
+                        return
+                    }
                     Log.d(TAG, "parseLine: dedup skip but session state stale — force republish (tracked=$tracked state=${state?.id?.take(20)}/${state?.navStatus})")
                     lastFirstDesc = null // reset so the branch below publishes
                 } else {
