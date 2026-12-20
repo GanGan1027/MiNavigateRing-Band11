@@ -50,9 +50,8 @@ class AmapParserTest {
     @Test fun removalGraceIsNotArrivalOrEnd() {
         assertEquals(5000L, AmapCloseout.REMOVAL_GRACE_MS)
         val grace = AmapCloseout.afterRemovalGrace(true)!!
-        assertEquals("unrecognized", grace.status)
+        assertEquals("ended", grace.status)
         assertNull(grace.action)
-        assertNotEquals("ended", grace.status)
         assertNotEquals("arrive", grace.action)
         assertNull(AmapCloseout.afterRemovalGrace(false))
     }

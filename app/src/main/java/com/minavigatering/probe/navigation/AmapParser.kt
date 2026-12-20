@@ -14,7 +14,7 @@ object AmapCloseout {
     fun listenerDisconnected(): AmapInstruction = AmapInstruction(status = "unrecognized")
     fun navigationEnded(): AmapInstruction = AmapInstruction(status = "ended")
     fun afterRemovalGrace(noTrackedAmapNotifications: Boolean): AmapInstruction? =
-        if (noTrackedAmapNotifications) AmapInstruction(status = "unrecognized") else null
+        if (noTrackedAmapNotifications) AmapInstruction(status = "ended") else null
 }
 
 object AmapParser {
