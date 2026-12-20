@@ -26,7 +26,8 @@ object AmapParser {
         "进入环岛" to "roundabout-enter", "左后方" to "sharp-left", "右后方" to "sharp-right",
         "左前方" to "slight-left", "右前方" to "slight-right",
         "靠左" to "keep-left", "靠右" to "keep-right", "左转" to "left", "右转" to "right",
-        "直行" to "straight", "继续向前" to "straight")
+        "直行" to "straight", "继续向前" to "straight",
+        "移动到开阔地带" to "open-area", "前往开阔地带" to "open-area", "开阔地带" to "open-area")
     // Ride-hailing / taxi / order cards share com.autonavi.minimap but are never walk/cycle navigation.
     private val nonNavigationKeywords = listOf(
         "高德打车", "打车", "快车", "专车", "顺风车", "出租车", "网约车", "代驾", "拼车",

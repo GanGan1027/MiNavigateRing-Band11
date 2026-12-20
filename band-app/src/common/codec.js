@@ -18,7 +18,8 @@ const ACTION_LABELS = {
   "uturn-right": "右侧掉头",
   "roundabout-enter": "进入环岛",
   "roundabout-exit": "驶出环岛",
-  "arrive": "到达目的地"
+  "arrive": "到达目的地",
+  "open-area": "移动到开阔地带"
 };
 
 const VALID_ACTIONS = new Set(Object.keys(ACTION_LABELS));

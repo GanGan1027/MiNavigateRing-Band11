@@ -16,7 +16,8 @@ const PATHS = {
   "uturn-right": "M20 76V28a20 20 0 0 1 40 0v30M44 43l16 16 16-16",
   "roundabout-enter": "M42 78V64a23 23 0 1 1 23-23M53 30l12 12 12-12",
   "roundabout-exit": "M42 78V64a23 23 0 1 1 20-35l14-15M57 14h19v19",
-  "arrive": "M18 76V9h46v37H18M19 10l44 35M63 10 19 45"
+  "arrive": "M18 76V9h46v37H18M19 10l44 35M63 10 19 45",
+  "open-area": "M84 56a28 28 0 0 0-56 0M70 56a14 14 0 0 0-28 0M56 56h-2M56 76V66M44 76l12 12 12-12"
 };
 
 module.exports = { PATHS };

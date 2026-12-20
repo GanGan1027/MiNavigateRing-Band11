@@ -57,6 +57,7 @@ object NavProtocol {
         "roundabout-enter",
         "roundabout-exit",
         "arrive",
+        "open-area",
     )
 
     val ALLOWED_LINKS: List<String> = listOf(LINK_CONNECTED, LINK_CONNECTING, LINK_DISCONNECTED)

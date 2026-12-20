@@ -284,5 +284,6 @@ fun actionIconRes(actionId: String?): Int? = when (actionId) {
     "roundabout-enter" -> R.drawable.nav_roundabout_enter
     "roundabout-exit" -> R.drawable.nav_roundabout_exit
     "arrive" -> R.drawable.nav_arrive
+    "open-area" -> null
     else -> null
 }

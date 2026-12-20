@@ -431,6 +431,13 @@ fun ProbeScreen(transport: XiaomiWearableTransport) {
                     colors = ButtonDefaults.buttonColorsPrimary(),
                 ) { Text("右前方", fontWeight = FontWeight.Medium) }
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = { sendDirection("open-area", customDistance) },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                ) { Text("开阔地带", fontWeight = FontWeight.Medium) }
+            }
         }
 
         SmallTitle("预设夹具")

@@ -62,6 +62,7 @@ private val ACTION_LABELS: Map<String, String> = mapOf(
     "roundabout-enter" to "进入环岛",
     "roundabout-exit" to "驶出环岛",
     "arrive" to "到达目的地",
+    "open-area" to "移动到开阔地带",
 )
 
 /**
