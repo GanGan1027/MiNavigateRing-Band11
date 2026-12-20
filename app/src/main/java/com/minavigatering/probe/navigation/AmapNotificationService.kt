@@ -196,7 +196,7 @@ class AmapNotificationService : NotificationListenerService() {
             // turn instructions, don't let the notification path's unrecognized state
             // overwrite the good active state — just track the key for removal detection.
             tracked.add(sbn.key)
-            updateNavigationPresent(true, canAutoLaunch = false)
+            updateNavigationPresent(true, canAutoLaunch = true)
             Log.d(TAG, "Notification parsed as unrecognized but FluidCloudReader is active — skipping publish to avoid overwriting good state")
         } else {
             tracked.add(sbn.key)
