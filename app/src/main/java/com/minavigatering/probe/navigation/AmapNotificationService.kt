@@ -9,6 +9,11 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.os.SystemClock
 import android.util.Log
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.RemoteViews
+import android.widget.TextView
 import com.minavigatering.probe.protocol.NavCodec
 import com.minavigatering.probe.protocol.StateMessage
 import com.minavigatering.probe.transport.ProbeActions
@@ -154,8 +159,22 @@ class AmapNotificationService : NotificationListenerService() {
         val fields = listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT,
             Notification.EXTRA_BIG_TEXT, Notification.EXTRA_SUB_TEXT).mapNotNull { extras.getCharSequence(it)?.toString() } +
             (extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.map { it.toString() } ?: emptyList())
+
+        // On OPPO/ColorOS, EXTRA_TEXT is always "正在为您步行导航>>" and the real
+        // turn instruction lives only in the RemoteViews layout.  Render the
+        // notification's contentView / bigContentView into a dummy parent and
+        // walk the View tree to extract every TextView — this is the same
+        // technique used by pocket-ride-navi and does NOT require Shizuku.
+        val rvTexts = extractRemoteViewsTexts(sbn.notification.contentView) +
+            extractRemoteViewsTexts(sbn.notification.bigContentView)
+        val allFields = (fields + rvTexts).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+
+        if (rvTexts.isNotEmpty()) {
+            Log.d(TAG, "RemoteViews extracted ${rvTexts.size} texts: $rvTexts")
+        }
+
         val sessionActive = tracked.isNotEmpty() || removal != null
-        val instruction = AmapParser.parse(sbn.packageName, fields, sessionActive = sessionActive)
+        val instruction = AmapParser.parse(sbn.packageName, allFields, sessionActive = sessionActive)
         if (instruction == null) {
             onTrackedKeyGone(sbn.key)
             recordTimelineEvent(System.currentTimeMillis(), TimelineEvent.AMAP_NOTIFICATION_IGNORED, "not-navigation")
@@ -190,6 +209,45 @@ class AmapNotificationService : NotificationListenerService() {
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         if (sbn.packageName != AmapParser.PACKAGE) return
         onTrackedKeyGone(sbn.key)
+    }
+
+    /**
+     * Renders a [RemoteViews] into a dummy [FrameLayout] and walks the resulting
+     * View tree to extract every non-blank [TextView] string.
+     *
+     * On most devices the notification extras ([Notification.EXTRA_TEXT] etc.)
+     * carry the real navigation text.  But on OPPO/ColorOS, 高德 pushes the turn
+     * instruction through the SeedlingSupportSDK fluid-cloud channel and leaves
+     * EXTRA_TEXT as a constant "正在为您步行导航>>".  The actual "16米后右转" text
+     * is only in the RemoteViews layout, so we render it and walk the tree.
+     *
+     * This approach needs no Shizuku, no READ_LOGS, no shell UID — it works
+     * inside the normal NotificationListenerService sandbox.
+     *
+     * Credit: the technique comes from
+     * https://github.com/zjs215/pocket-ride-navi
+     */
+    @Suppress("DEPRECATION")
+    private fun extractRemoteViewsTexts(rv: RemoteViews?): List<String> {
+        if (rv == null) return emptyList()
+        return try {
+            val parent = FrameLayout(this)
+            val view = rv.apply(this, parent)
+            val out = mutableListOf<String>()
+            fun walk(v: View) {
+                if (v is TextView && !v.text.isNullOrBlank()) {
+                    out.add(v.text.toString().trim())
+                }
+                if (v is ViewGroup) {
+                    for (i in 0 until v.childCount) walk(v.getChildAt(i))
+                }
+            }
+            walk(view)
+            out
+        } catch (e: Exception) {
+            Log.w(TAG, "RemoteViews inspect failed: ${e.message}")
+            emptyList()
+        }
     }
 
     private fun onTrackedKeyGone(key: String) {
