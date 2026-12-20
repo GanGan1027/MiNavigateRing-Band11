@@ -257,7 +257,12 @@ class AmapNotificationService : NotificationListenerService() {
     // ---- Fluid-cloud (OPPO/ColorOS Seedling SDK) logcat tap ----
 
     private fun startFluidReader() {
-        if (fluidReader != null) return
+        // Always stop any existing reader first.  After a silent disconnect/reconnect
+        // (where onListenerDisconnected was not called), the old reader may still be
+        // running with a stale lastFirstDesc — which would cause it to deduplicate the
+        // current navigation instruction and never republish.  Restarting ensures the
+        // first matching logcat line always publishes.
+        stopFluidReader()
         // Initialize Shizuku and request permission if needed (for OPPO/ColorOS).
         ShizukuManager.init()
         ShizukuManager.requestPermissionIfNeeded()
